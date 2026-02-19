@@ -1,0 +1,242 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { useApp } from "@/lib/app-context"
+import { EVENT_CATEGORIES, type EventCategory, type AppEvent } from "@/lib/types"
+import { getYoutubeEmbedUrl } from "@/lib/youtube"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ArrowLeft, Upload, X, ImageIcon, Play } from "lucide-react"
+import Link from "next/link"
+
+interface EventFormProps {
+  event?: AppEvent
+}
+
+export function EventForm({ event }: EventFormProps) {
+  const { createEvent, updateEvent } = useApp()
+  const router = useRouter()
+  const [title, setTitle] = useState(event?.title ?? "")
+  const [category, setCategory] = useState<EventCategory | "">(event?.category ?? "")
+  const [description, setDescription] = useState(event?.description ?? "")
+  const [date, setDate] = useState(event?.date ?? "")
+  const [youtubeLink, setYoutubeLink] = useState(event?.youtubeLink ?? "")
+  const [images, setImages] = useState<string[]>(event?.images ?? [])
+
+  const youtubeEmbedUrl = getYoutubeEmbedUrl(youtubeLink)
+
+  function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files
+    if (!files) return
+    Array.from(files).forEach((file) => {
+      const reader = new FileReader()
+      reader.onload = (ev) => {
+        const result = ev.target?.result as string
+        if (result) {
+          setImages((prev) => [...prev, result])
+        }
+      }
+      reader.readAsDataURL(file)
+    })
+    e.target.value = ""
+  }
+
+  function removeImage(index: number) {
+    setImages((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!title || !category || !description || !date) return
+
+    if (event) {
+      updateEvent(event.id, {
+        title,
+        category: category as EventCategory,
+        description,
+        date,
+        images,
+        youtubeLink: youtubeLink || undefined,
+      })
+    } else {
+      createEvent({
+        title,
+        category: category as EventCategory,
+        description,
+        date,
+        images,
+        youtubeLink: youtubeLink || undefined,
+      })
+    }
+    router.push("/events")
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-8">
+      <Link href="/events" className="mb-6 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-4 w-4" />
+        Back to Events
+      </Link>
+      <Card>
+        <CardHeader>
+          <CardTitle>{event ? "Edit Event" : "Create New Event"}</CardTitle>
+          <CardDescription>
+            {event
+              ? "Update the details of your event below."
+              : "Fill in the details below to create a new community service event."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="title">Title</Label>
+              <Input
+                id="title"
+                placeholder="Enter event title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="category">Category</Label>
+              <Select value={category} onValueChange={(v) => setCategory(v as EventCategory)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {EVENT_CATEGORIES.map((cat) => (
+                    <SelectItem key={cat.value} value={cat.value}>
+                      {cat.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="description">Description</Label>
+              <Textarea
+                id="description"
+                placeholder="Describe the event..."
+                className="min-h-[120px]"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="date">Event Date</Label>
+              <Input
+                id="date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                required
+              />
+            </div>
+
+            {/* Multiple Image Upload */}
+            <div className="flex flex-col gap-2">
+              <Label>Event Images</Label>
+              {images.length > 0 && (
+                <div className="grid grid-cols-3 gap-2">
+                  {images.map((img, i) => (
+                    <div key={i} className="group relative overflow-hidden rounded-lg border border-border">
+                      <img
+                        src={img}
+                        alt={`Upload ${i + 1}`}
+                        className="h-24 w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeImage(i)}
+                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-destructive-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <label
+                htmlFor="image-upload"
+                className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-input p-6 text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+              >
+                <div className="flex items-center gap-2">
+                  <Upload className="h-5 w-5" />
+                  <ImageIcon className="h-5 w-5" />
+                </div>
+                <span className="text-sm">
+                  {images.length > 0 ? "Add more images" : "Click to upload images"}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  Supports JPG, PNG, GIF. You can select multiple files.
+                </span>
+              </label>
+              <input
+                id="image-upload"
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                onChange={handleImageChange}
+              />
+            </div>
+
+            {/* YouTube Video Link with Live Embed Preview */}
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="youtube">YouTube Video Link (optional)</Label>
+              <Input
+                id="youtube"
+                placeholder="https://youtube.com/watch?v=... or https://youtu.be/..."
+                value={youtubeLink}
+                onChange={(e) => setYoutubeLink(e.target.value)}
+              />
+              {youtubeLink && youtubeEmbedUrl && (
+                <div className="mt-2 overflow-hidden rounded-lg border border-border">
+                  <div className="flex items-center gap-2 bg-muted/50 px-3 py-2">
+                    <Play className="h-4 w-4 text-red-500" />
+                    <span className="text-xs font-medium text-foreground">Video Preview</span>
+                  </div>
+                  <div className="relative aspect-video w-full">
+                    <iframe
+                      src={youtubeEmbedUrl}
+                      title="YouTube video preview"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      className="absolute inset-0 h-full w-full"
+                    />
+                  </div>
+                </div>
+              )}
+              {youtubeLink && !youtubeEmbedUrl && (
+                <p className="text-xs text-destructive">
+                  Invalid YouTube link. Please enter a valid YouTube URL.
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3 pt-2">
+              <Button type="submit" className="flex-1">
+                {event ? "Save Changes" : "Create Event"}
+              </Button>
+              <Link href="/events">
+                <Button variant="outline" type="button">
+                  Cancel
+                </Button>
+              </Link>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
