@@ -16,6 +16,7 @@ const SEED_USERS: User[] = [
     role: "admin",
     companyIdImage: "/placeholder-id.jpg",
     verified: true,
+    status: "approved",
     createdAt: "2025-01-01T00:00:00Z",
     archived: false,
   },
@@ -27,6 +28,7 @@ const SEED_USERS: User[] = [
     role: "user",
     companyIdImage: "/placeholder-id.jpg",
     verified: true,
+    status: "approved",
     createdAt: "2025-02-10T00:00:00Z",
     archived: false,
   },
@@ -38,6 +40,7 @@ const SEED_USERS: User[] = [
     role: "user",
     companyIdImage: "/placeholder-id.jpg",
     verified: true,
+    status: "approved",
     createdAt: "2025-03-15T00:00:00Z",
     archived: false,
   },
@@ -53,7 +56,7 @@ const SEED_EVENTS: AppEvent[] = [
     date: "2026-03-15",
     creatorId: "user-1",
     creatorName: "Maria Santos",
-    youtubeLink: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    youtubeLinks: ["https://www.youtube.com/watch?v=dQw4w9WgXcQ"],
     approved: true,
     archived: false,
     createdAt: "2026-01-15T08:00:00Z",
@@ -93,7 +96,7 @@ const SEED_EVENTS: AppEvent[] = [
     date: "2026-06-01",
     creatorId: "user-2",
     creatorName: "Juan Dela Cruz",
-    approved: false,
+    approved: true,
     archived: false,
     createdAt: "2026-02-15T14:00:00Z",
   },
@@ -153,17 +156,28 @@ interface AppContextType {
   logout: () => void
   register: (name: string, email: string, password: string, companyIdImage: string) => User
   createEvent: (event: Omit<AppEvent, "id" | "creatorId" | "creatorName" | "approved" | "archived" | "createdAt">) => AppEvent
-
+  updateUser: (id: string, updates: Partial<User>) => void
   updateEvent: (id: string, updates: Partial<AppEvent>) => void
   approveEvent: (id: string) => void
   archiveEvent: (id: string) => void
   restoreEvent: (id: string) => void
+  deleteEvent: (id: string) => void
   createDonation: (donation: Omit<Donation, "id" | "createdAt" | "archived">) => Donation
   archiveDonation: (id: string) => void
   restoreDonation: (id: string) => void
   archiveUser: (id: string) => void
   restoreUser: (id: string) => void
   verifyUser: (id: string) => void
+  approveUser: (id: string) => void
+  declineUser: (id: string) => void
+  // Bulk operations
+  approveEvents: (ids: string[]) => void
+  archiveEvents: (ids: string[]) => void
+  deleteEvents: (ids: string[]) => void
+  approveUsers: (ids: string[]) => void
+  declineUsers: (ids: string[]) => void
+  archiveUsers: (ids: string[]) => void
+  archiveDonations: (ids: string[]) => void
 }
 
 const AppContext = createContext<AppContextType | null>(null)
@@ -196,6 +210,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       role: "user",
       companyIdImage,
       verified: false,
+      status: "pending",
       createdAt: new Date().toISOString(),
       archived: false,
     }
@@ -210,13 +225,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       id: generateId(),
       creatorId: currentUser!.id,
       creatorName: currentUser!.name,
-      approved: currentUser!.role === "admin",
+      // Auto-approve if user is verified or is admin
+      approved: currentUser!.verified || currentUser!.role === "admin",
       archived: false,
       createdAt: new Date().toISOString(),
     }
     setEvents((prev) => [...prev, newEvent])
     return newEvent
   }, [currentUser])
+
+  const updateUser = useCallback((id: string, updates: Partial<User>) => {
+    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...updates } : u)))
+    setCurrentUser((prev) => (prev?.id === id ? { ...prev, ...updates } : prev))
+  }, [])
 
   const updateEvent = useCallback((id: string, updates: Partial<AppEvent>) => {
     setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, ...updates } : e)))
@@ -232,6 +253,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const restoreEvent = useCallback((id: string) => {
     setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, archived: false, archivedAt: undefined } : e)))
+  }, [])
+
+  const deleteEvent = useCallback((id: string) => {
+    setEvents((prev) => prev.filter((e) => e.id !== id))
   }, [])
 
   const createDonation = useCallback((donation: Omit<Donation, "id" | "createdAt" | "archived">): Donation => {
@@ -265,6 +290,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, verified: true } : u)))
   }, [])
 
+  const approveUser = useCallback((id: string) => {
+    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, verified: true, status: "approved" } : u)))
+  }, [])
+
+  const declineUser = useCallback((id: string) => {
+    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, verified: false, status: "declined" } : u)))
+  }, [])
+
+  // Bulk operations
+  const approveEvents = useCallback((ids: string[]) => {
+    setEvents((prev) => prev.map((e) => (ids.includes(e.id) ? { ...e, approved: true } : e)))
+  }, [])
+
+  const archiveEvents = useCallback((ids: string[]) => {
+    setEvents((prev) => prev.map((e) => (ids.includes(e.id) ? { ...e, archived: true, archivedAt: new Date().toISOString() } : e)))
+  }, [])
+
+  const deleteEvents = useCallback((ids: string[]) => {
+    setEvents((prev) => prev.filter((e) => !ids.includes(e.id)))
+  }, [])
+
+  const approveUsers = useCallback((ids: string[]) => {
+    setUsers((prev) => prev.map((u) => (ids.includes(u.id) ? { ...u, verified: true, status: "approved" } : u)))
+  }, [])
+
+  const declineUsers = useCallback((ids: string[]) => {
+    setUsers((prev) => prev.map((u) => (ids.includes(u.id) ? { ...u, verified: false, status: "declined" } : u)))
+  }, [])
+
+  const archiveUsers = useCallback((ids: string[]) => {
+    setUsers((prev) => prev.map((u) => (ids.includes(u.id) ? { ...u, archived: true, archivedAt: new Date().toISOString() } : u)))
+  }, [])
+
+  const archiveDonations = useCallback((ids: string[]) => {
+    setDonations((prev) => prev.map((d) => (ids.includes(d.id) ? { ...d, archived: true, archivedAt: new Date().toISOString() } : d)))
+  }, [])
+
   return (
     <AppContext.Provider
       value={{
@@ -276,16 +338,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
         logout,
         register,
         createEvent,
+        updateUser,
         updateEvent,
         approveEvent,
         archiveEvent,
         restoreEvent,
+        deleteEvent,
         createDonation,
         archiveDonation,
         restoreDonation,
         archiveUser,
         restoreUser,
         verifyUser,
+        approveUser,
+        declineUser,
+        approveEvents,
+        archiveEvents,
+        deleteEvents,
+        approveUsers,
+        declineUsers,
+        archiveUsers,
+        archiveDonations,
       }}
     >
       {children}

@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ArrowLeft, Upload, X, ImageIcon, Play } from "lucide-react"
+import { ArrowLeft, Upload, X, ImageIcon, Play, Plus, Video } from "lucide-react"
 import Link from "next/link"
 
 interface EventFormProps {
@@ -25,10 +25,8 @@ export function EventForm({ event }: EventFormProps) {
   const [category, setCategory] = useState<EventCategory | "">(event?.category ?? "")
   const [description, setDescription] = useState(event?.description ?? "")
   const [date, setDate] = useState(event?.date ?? "")
-  const [youtubeLink, setYoutubeLink] = useState(event?.youtubeLink ?? "")
+  const [youtubeLinks, setYoutubeLinks] = useState<string[]>(event?.youtubeLinks ?? [])
   const [images, setImages] = useState<string[]>(event?.images ?? [])
-
-  const youtubeEmbedUrl = getYoutubeEmbedUrl(youtubeLink)
 
   function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files
@@ -50,9 +48,24 @@ export function EventForm({ event }: EventFormProps) {
     setImages((prev) => prev.filter((_, i) => i !== index))
   }
 
+  function addYoutubeLink() {
+    setYoutubeLinks((prev) => [...prev, ""])
+  }
+
+  function updateYoutubeLink(index: number, value: string) {
+    setYoutubeLinks((prev) => prev.map((link, i) => (i === index ? value : link)))
+  }
+
+  function removeYoutubeLink(index: number) {
+    setYoutubeLinks((prev) => prev.filter((_, i) => i !== index))
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!title || !category || !description || !date) return
+
+    // Filter out empty YouTube links
+    const filteredYoutubeLinks = youtubeLinks.filter((link) => link.trim() !== "")
 
     if (event) {
       updateEvent(event.id, {
@@ -61,7 +74,7 @@ export function EventForm({ event }: EventFormProps) {
         description,
         date,
         images,
-        youtubeLink: youtubeLink || undefined,
+        youtubeLinks: filteredYoutubeLinks.length > 0 ? filteredYoutubeLinks : undefined,
       })
     } else {
       createEvent({
@@ -70,25 +83,25 @@ export function EventForm({ event }: EventFormProps) {
         description,
         date,
         images,
-        youtubeLink: youtubeLink || undefined,
+        youtubeLinks: filteredYoutubeLinks.length > 0 ? filteredYoutubeLinks : undefined,
       })
     }
-    router.push("/events")
+    router.push("/accomplishments")
   }
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
-      <Link href="/events" className="mb-6 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/accomplishments" className="mb-6 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" />
-        Back to Events
+        Back to Accomplishments
       </Link>
       <Card>
         <CardHeader>
-          <CardTitle>{event ? "Edit Event" : "Create New Event"}</CardTitle>
+          <CardTitle>{event ? "Edit Accomplishment" : "Create New Accomplishment"}</CardTitle>
           <CardDescription>
             {event
-              ? "Update the details of your event below."
-              : "Fill in the details below to create a new community service event."}
+              ? "Update the details of your accomplishment below."
+              : "Fill in the details below to document a new community service accomplishment."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -97,7 +110,7 @@ export function EventForm({ event }: EventFormProps) {
               <Label htmlFor="title">Title</Label>
               <Input
                 id="title"
-                placeholder="Enter event title"
+                placeholder="Enter accomplishment title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
@@ -124,7 +137,7 @@ export function EventForm({ event }: EventFormProps) {
               <Label htmlFor="description">Description</Label>
               <Textarea
                 id="description"
-                placeholder="Describe the event..."
+                placeholder="Describe the accomplishment..."
                 className="min-h-[120px]"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -191,44 +204,85 @@ export function EventForm({ event }: EventFormProps) {
               />
             </div>
 
-            {/* YouTube Video Link with Live Embed Preview */}
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="youtube">YouTube Video Link (optional)</Label>
-              <Input
-                id="youtube"
-                placeholder="https://youtube.com/watch?v=... or https://youtu.be/..."
-                value={youtubeLink}
-                onChange={(e) => setYoutubeLink(e.target.value)}
-              />
-              {youtubeLink && youtubeEmbedUrl && (
-                <div className="mt-2 overflow-hidden rounded-lg border border-border">
-                  <div className="flex items-center gap-2 bg-muted/50 px-3 py-2">
-                    <Play className="h-4 w-4 text-red-500" />
-                    <span className="text-xs font-medium text-foreground">Video Preview</span>
-                  </div>
-                  <div className="relative aspect-video w-full">
-                    <iframe
-                      src={youtubeEmbedUrl}
-                      title="YouTube video preview"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                      className="absolute inset-0 h-full w-full"
-                    />
-                  </div>
+            {/* Multiple YouTube Video Links */}
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <Label>YouTube Video Links (optional)</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addYoutubeLink}
+                  className="gap-1"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Video
+                </Button>
+              </div>
+              
+              {youtubeLinks.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-input p-6 text-muted-foreground">
+                  <Video className="h-8 w-8" />
+                  <span className="text-sm">No videos added yet</span>
+                  <span className="text-xs">Click "Add Video" to include YouTube links</span>
                 </div>
-              )}
-              {youtubeLink && !youtubeEmbedUrl && (
-                <p className="text-xs text-destructive">
-                  Invalid YouTube link. Please enter a valid YouTube URL.
-                </p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {youtubeLinks.map((youtubeLink, index) => {
+                    const youtubeEmbedUrl = getYoutubeEmbedUrl(youtubeLink)
+                    return (
+                      <div key={index} className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                        <div className="flex items-center gap-2">
+                          <Input
+                            placeholder="https://youtube.com/watch?v=... or https://youtu.be/..."
+                            value={youtubeLink}
+                            onChange={(e) => updateYoutubeLink(index, e.target.value)}
+                            className="flex-1"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeYoutubeLink(index)}
+                            className="text-destructive hover:text-destructive"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        {youtubeLink && youtubeEmbedUrl && (
+                          <div className="overflow-hidden rounded-lg border border-border">
+                            <div className="flex items-center gap-2 bg-muted/50 px-3 py-2">
+                              <Play className="h-4 w-4 text-red-500" />
+                              <span className="text-xs font-medium text-foreground">Video Preview {index + 1}</span>
+                            </div>
+                            <div className="relative aspect-video w-full">
+                              <iframe
+                                src={youtubeEmbedUrl}
+                                title={`YouTube video preview ${index + 1}`}
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                                className="absolute inset-0 h-full w-full"
+                              />
+                            </div>
+                          </div>
+                        )}
+                        {youtubeLink && !youtubeEmbedUrl && (
+                          <p className="text-xs text-destructive">
+                            Invalid YouTube link. Please enter a valid YouTube URL.
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
               )}
             </div>
 
             <div className="flex items-center gap-3 pt-2">
               <Button type="submit" className="flex-1">
-                {event ? "Save Changes" : "Create Event"}
+                {event ? "Save Changes" : "Create Accomplishment"}
               </Button>
-              <Link href="/events">
+              <Link href="/accomplishments">
                 <Button variant="outline" type="button">
                   Cancel
                 </Button>

@@ -1,5 +1,7 @@
 export type UserRole = "admin" | "user"
 
+export type UserStatus = "pending" | "approved" | "declined"
+
 export type EventCategory = "tree-planting" | "fire-response" | "volunteer-kusgan" | "outreach"
 
 export const EVENT_CATEGORIES: { value: EventCategory; label: string }[] = [
@@ -26,7 +28,9 @@ export interface User {
   password: string
   role: UserRole
   companyIdImage: string
+  profileImage?: string
   verified: boolean
+  status: UserStatus
   createdAt: string
   archived: boolean
   archivedAt?: string
@@ -41,7 +45,7 @@ export interface AppEvent {
   date: string
   creatorId: string
   creatorName: string
-  youtubeLink?: string
+  youtubeLinks?: string[]
   approved: boolean
   archived: boolean
   archivedAt?: string

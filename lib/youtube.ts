@@ -28,3 +28,23 @@ export function getYoutubeThumbnail(url: string): string | null {
   if (!id) return null
   return `https://img.youtube.com/vi/${id}/mqdefault.jpg`
 }
+
+/**
+ * Get multiple YouTube embed URLs from an array of links
+ * Returns only valid embed URLs
+ */
+export function getYoutubeEmbedUrls(urls: string[] | undefined): string[] {
+  if (!urls || !Array.isArray(urls)) return []
+  return urls
+    .map((url) => getYoutubeEmbedUrl(url))
+    .filter((url): url is string => url !== null)
+}
+
+/**
+ * Get YouTube thumbnail for the first video in an array
+ */
+export function getFirstYoutubeThumbnail(urls: string[] | undefined): string | null {
+  if (!urls || urls.length === 0) return null
+  const firstValidUrl = urls.find((url) => extractYoutubeId(url) !== null)
+  return firstValidUrl ? getYoutubeThumbnail(firstValidUrl) : null
+}

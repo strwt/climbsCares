@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { EventCard } from "@/components/event-card"
 import { EVENT_CATEGORIES } from "@/lib/types"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import Link from "next/link"
 import {
   Calendar,
@@ -23,6 +24,8 @@ import {
   Briefcase,
   ShieldCheck,
   ShieldAlert,
+  EyeOff,
+  User,
 } from "lucide-react"
 
 const CATEGORY_ICONS: Record<string, typeof TreePine> = {
@@ -50,6 +53,11 @@ export default function UserDashboard() {
       router.replace("/admin")
     }
   }, [currentUser, router])
+
+  // Check if user is declined (view-only mode)
+  const isDeclined = currentUser?.status === "declined"
+  const isPending = currentUser?.status === "pending"
+  const isApproved = currentUser?.verified && currentUser?.status === "approved"
 
   const myEvents = useMemo(() => {
     if (!currentUser) return []
@@ -80,190 +88,185 @@ export default function UserDashboard() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
-      {/* Welcome Header */}
-      <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1
-            className="text-2xl font-bold text-foreground md:text-3xl"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            {"Welcome back, "}
-            {currentUser.name.split(" ")[0]}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {"Here's an overview of your community service activity."}
-          </p>
+      {/* Welcome Header and Quick Actions - Side by Side */}
+      <div className="mb-8 grid gap-4 lg:grid-cols-2">
+        {/* Welcome Message */}
+        <div className="rounded-xl border-2 border-blue-500/30 bg-gradient-to-r from-primary/10 to-accent/10 p-6">
+          <div className="flex items-start justify-between">
+            <div>
+              <h1 className="text-2xl font-bold text-foreground md:text-3xl" style={{ fontFamily: "var(--font-heading)" }}>
+                Welcome back, {currentUser.name}!
+              </h1>
+              <p className="mt-1 text-muted-foreground">
+                {isApproved ? "You have full access to create and manage accomplishments." : 
+                 isPending ? "Your account is pending approval. Please wait for admin verification." :
+                 "Your account has been declined. You can only view accomplishments but cannot create or edit."}
+              </p>
+            </div>
+            {isDeclined && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="hidden rounded-lg bg-destructive/10 p-2 text-center sm:block">
+                    <EyeOff className="h-5 w-5 text-destructive" />
+                    <p className="text-xs font-medium text-destructive">View Only</p>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>View Only Mode - Cannot create or edit</p>
+                </TooltipContent>
+              </Tooltip>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          {currentUser.verified ? (
-            <Badge variant="secondary" className="gap-1 border-0 bg-success/10 text-success">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Verified Account
-            </Badge>
-          ) : (
-            <Badge variant="secondary" className="gap-1 border-0 bg-warning/10 text-warning-foreground">
-              <ShieldAlert className="h-3.5 w-3.5" />
-              Pending Verification
-            </Badge>
-          )}
+
+        {/* Quick Actions */}
+        <div className="rounded-xl border-2 border-blue-500/30 bg-card p-6">
+          <h2 className="mb-4 text-lg font-semibold text-foreground" style={{ fontFamily: "var(--font-heading)" }}>
+            Quick Actions
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {!isDeclined && (
+              <Link href="/accomplishments/create">
+                <Button size="sm" className="gap-1.5">
+                  <Plus className="h-4 w-4" />
+                  Create New
+                </Button>
+              </Link>
+            )}
+            <Link href="/accomplishments">
+              <Button size="sm" variant="outline" className="gap-1.5">
+                <Calendar className="h-4 w-4" />
+                Browse
+              </Button>
+            </Link>
+            <Link href="/profile">
+              <Button size="sm" variant="outline" className="gap-1.5">
+                <User className="h-4 w-4" />
+                Profile
+              </Button>
+            </Link>
+            <Link href="/donations">
+              <Button size="sm" variant="outline" className="gap-1.5">
+                <Heart className="h-4 w-4" />
+                Donate
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
 
-      {/* Stats Cards */}
+      {/* Status Warning Banner */}
+      {isPending && (
+        <Card className="mb-6 border-warning/50 bg-warning/5">
+          <CardContent className="flex items-center gap-4 p-4">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Clock className="h-6 w-6 text-warning" />
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Pending approval - waiting for admin review</p>
+              </TooltipContent>
+            </Tooltip>
+            <div>
+              <p className="font-medium text-warning-foreground">Account Pending Approval</p>
+              <p className="text-sm text-muted-foreground">Your account is currently being reviewed. You will be notified once approved.</p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {isDeclined && (
+        <Card className="mb-6 border-destructive/50 bg-destructive/5">
+          <CardContent className="flex items-center gap-4 p-4">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <ShieldAlert className="h-6 w-6 text-destructive" />
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Account declined - limited access</p>
+              </TooltipContent>
+            </Tooltip>
+            <div>
+              <p className="font-medium text-destructive">Account Declined</p>
+              <p className="text-sm text-muted-foreground">Your account has been declined. You can still view accomplishments but cannot create or edit.</p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Stats Grid */}
       <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           icon={Calendar}
-          label="My Events"
+          label="My Accomplishments"
           value={myEvents.length}
-          description="Events you created"
+          description="Total created"
+          tooltip="All accomplishments you've created"
         />
         <StatCard
           icon={CheckCircle}
           label="Approved"
           value={approvedEvents.length}
-          description="Visible to everyone"
+          description="Live accomplishments"
+          tooltip="Published and visible to everyone"
         />
         <StatCard
           icon={Clock}
           label="Pending"
           value={pendingEvents.length}
-          description="Awaiting admin approval"
+          description="Awaiting approval"
+          tooltip="Waiting for admin approval"
         />
         <StatCard
           icon={Heart}
-          label="Total Donations"
-          value={donations.filter((d) => !d.archived).length}
-          description="Community contributions"
+          label="Donations"
+          value={donations.length}
+          description="Total received"
+          tooltip="Donations you've received"
         />
       </div>
 
-      {/* Quick Actions + Category Breakdown */}
-      <div className="mb-8 grid gap-6 lg:grid-cols-3">
-        {/* Quick Actions */}
-        <Card className="lg:col-span-1">
-          <CardHeader>
-            <CardTitle className="text-base">Quick Actions</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            <Link href="/events/create">
-              <Button className="w-full justify-start gap-2" variant="default">
-                <Plus className="h-4 w-4" />
-                Create New Event
-              </Button>
-            </Link>
-            <Link href="/events">
-              <Button className="w-full justify-start gap-2" variant="outline">
-                <Calendar className="h-4 w-4" />
-                Browse All Events
-              </Button>
-            </Link>
-            <Link href="/donations">
-              <Button className="w-full justify-start gap-2" variant="outline">
-                <Heart className="h-4 w-4" />
-                Make a Donation
-              </Button>
-            </Link>
-            <Link href="/services">
-              <Button className="w-full justify-start gap-2" variant="outline">
-                <Briefcase className="h-4 w-4" />
-                View Services
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-
-        {/* Category Breakdown */}
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-base">Your Events by Category</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {EVENT_CATEGORIES.map((cat) => {
-                const Icon = CATEGORY_ICONS[cat.value] || Calendar
-                const colorClass = CATEGORY_COLORS[cat.value] || "bg-muted text-muted-foreground"
-                return (
-                  <div
-                    key={cat.value}
-                    className="flex items-center gap-3 rounded-lg border border-border p-3"
-                  >
-                    <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${colorClass}`}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-foreground">{cat.label}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {categoryCounts[cat.value]} {categoryCounts[cat.value] === 1 ? "event" : "events"}
-                      </p>
-                    </div>
-                    <span className="text-lg font-bold text-foreground">
-                      {categoryCounts[cat.value]}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Pending Events */}
-      {pendingEvents.length > 0 && (
-        <div className="mb-8">
-          <div className="mb-4 flex items-center justify-between">
-            <h2
-              className="text-lg font-semibold text-foreground"
-              style={{ fontFamily: "var(--font-heading)" }}
-            >
-              Pending Approval
-            </h2>
-            <Badge variant="secondary" className="bg-warning/10 text-warning-foreground border-0">
-              {pendingEvents.length} pending
-            </Badge>
-          </div>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {pendingEvents.map((event) => (
-              <EventCard
-                key={event.id}
-                event={event}
-                showEdit={true}
-                currentUserId={currentUser.id}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* My Recent Events */}
+      {/* My Accomplishments Section */}
       <div className="mb-8">
         <div className="mb-4 flex items-center justify-between">
-          <h2
-            className="text-lg font-semibold text-foreground"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            My Recent Events
+          <h2 className="text-lg font-semibold text-foreground" style={{ fontFamily: "var(--font-heading)" }}>
+            My Accomplishments
           </h2>
-          <Link href="/events">
-            <Button variant="ghost" size="sm" className="gap-1 text-primary">
-              View All
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
-          </Link>
+          {!isDeclined && (
+            <Link href="/accomplishments/create">
+              <Button className="gap-2">
+                <Plus className="h-4 w-4" />
+                Create Accomplishment
+              </Button>
+            </Link>
+          )}
         </div>
-        {myEvents.length === 0 ? (
+
+        {isDeclined ? (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+              <EyeOff className="mb-3 h-10 w-10 text-muted-foreground/50" />
+              <h3 className="mb-1 text-lg font-medium text-foreground">View-Only Mode</h3>
+              <p className="mb-4 text-sm text-muted-foreground">
+                Your account has been declined. You cannot create or edit accomplishments.
+              </p>
+              <Link href="/accomplishments">
+                <Button variant="outline">Browse Accomplishments</Button>
+              </Link>
+            </CardContent>
+          </Card>
+        ) : myEvents.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12 text-center">
               <Calendar className="mb-3 h-10 w-10 text-muted-foreground/50" />
-              <h3 className="mb-1 text-base font-medium text-foreground">No events yet</h3>
+              <h3 className="mb-1 text-lg font-medium text-foreground">No accomplishments yet</h3>
               <p className="mb-4 text-sm text-muted-foreground">
-                Start making a difference by creating your first event.
+                Start making a difference by documenting your first accomplishment.
               </p>
-              <Link href="/events/create">
+              <Link href="/accomplishments/create">
                 <Button className="gap-2">
                   <Plus className="h-4 w-4" />
-                  Create Event
+                  Create Accomplishment
                 </Button>
               </Link>
             </CardContent>
@@ -274,7 +277,7 @@ export default function UserDashboard() {
               <EventCard
                 key={event.id}
                 event={event}
-                showEdit={true}
+                showEdit={!isDeclined && !isPending}
                 currentUserId={currentUser.id}
               />
             ))}
@@ -282,7 +285,7 @@ export default function UserDashboard() {
         )}
       </div>
 
-      {/* Upcoming Community Events */}
+      {/* Upcoming Community Accomplishments */}
       {upcomingApprovedEvents.length > 0 && (
         <div>
           <div className="mb-4 flex items-center justify-between">
@@ -290,9 +293,9 @@ export default function UserDashboard() {
               className="text-lg font-semibold text-foreground"
               style={{ fontFamily: "var(--font-heading)" }}
             >
-              Upcoming Community Events
+              Upcoming Community Accomplishments
             </h2>
-            <Link href="/events">
+            <Link href="/accomplishments">
               <Button variant="ghost" size="sm" className="gap-1 text-primary">
                 See All
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -304,7 +307,7 @@ export default function UserDashboard() {
               <EventCard
                 key={event.id}
                 event={event}
-                showEdit={true}
+                showEdit={false}
                 currentUserId={currentUser.id}
               />
             ))}
@@ -320,18 +323,27 @@ function StatCard({
   label,
   value,
   description,
+  tooltip,
 }: {
   icon: typeof Calendar
   label: string
   value: number
   description: string
+  tooltip?: string
 }) {
   return (
     <Card>
       <CardContent className="flex items-center gap-4 p-4">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-          <Icon className="h-5 w-5 text-primary" />
-        </div>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+              <Icon className="h-5 w-5 text-primary" />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>{tooltip || description}</p>
+          </TooltipContent>
+        </Tooltip>
         <div>
           <p className="text-xs text-muted-foreground">{label}</p>
           <p className="text-lg font-bold text-foreground">{value}</p>

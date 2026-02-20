@@ -3,9 +3,10 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { AppEvent } from "@/lib/types"
 import { EVENT_CATEGORIES } from "@/lib/types"
-import { getYoutubeThumbnail } from "@/lib/youtube"
+import { getFirstYoutubeThumbnail } from "@/lib/youtube"
 import { Calendar, User, Pencil, TreePine, Flame, Users, Heart, Play, ImageIcon } from "lucide-react"
 import { format } from "date-fns"
 import Link from "next/link"
@@ -29,14 +30,15 @@ export function EventCard({ event, showEdit, currentUserId }: EventCardProps) {
   const Icon = config.icon
 
   const thumbnailImage = event.images?.[0] || null
-  const ytThumbnail = event.youtubeLink ? getYoutubeThumbnail(event.youtubeLink) : null
+  const ytThumbnail = event.youtubeLinks && event.youtubeLinks.length > 0 ? getFirstYoutubeThumbnail(event.youtubeLinks) : null
   const displayImage = thumbnailImage || ytThumbnail
   const imageCount = (event.images?.length ?? 0)
-  const hasVideo = !!event.youtubeLink
+  const videoCount = (event.youtubeLinks?.length ?? 0)
+  const hasVideos = videoCount > 0
 
   return (
-    <Link href={`/events/${event.id}`} className="block">
-      <Card className="group cursor-pointer overflow-hidden transition-all hover:shadow-lg hover:shadow-primary/5 hover:-translate-y-0.5">
+    <Link href={`/accomplishments/${event.id}`} className="block h-full">
+      <Card className="group cursor-pointer overflow-hidden transition-all hover:shadow-lg hover:shadow-primary/5 hover:-translate-y-0.5 h-full border-2 border-blue-200 shadow-md shadow-blue-100/50 hover:border-blue-400 hover:shadow-blue-200/50">
         <div className="relative h-48 w-full overflow-hidden bg-gradient-to-br from-primary/20 to-accent/20">
           {displayImage ? (
             <img
@@ -56,25 +58,33 @@ export function EventCard({ event, showEdit, currentUserId }: EventCardProps) {
             {categoryLabel}
           </Badge>
 
-          {!event.approved && (
-            <Badge className="absolute right-3 top-3 border-0 bg-warning text-warning-foreground">
-              Pending
-            </Badge>
-          )}
-
-          {/* Media indicators bottom-right */}
+{/* Media indicators bottom-right */}
           <div className="absolute bottom-3 right-3 flex items-center gap-1.5">
             {imageCount > 1 && (
-              <Badge variant="secondary" className="gap-1 border-0 bg-foreground/70 text-background text-xs">
-                <ImageIcon className="h-3 w-3" />
-                {imageCount}
-              </Badge>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Badge variant="secondary" className="gap-1 border-0 bg-foreground/70 text-background text-xs">
+                    <ImageIcon className="h-3 w-3" />
+                    {imageCount}
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>{imageCount} images attached</p>
+                </TooltipContent>
+              </Tooltip>
             )}
-            {hasVideo && (
-              <Badge variant="secondary" className="gap-1 border-0 bg-red-600 text-background text-xs">
-                <Play className="h-3 w-3" />
-                Video
-              </Badge>
+            {hasVideos && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Badge variant="secondary" className="gap-1 border-0 bg-red-600 text-background text-xs">
+                    <Play className="h-3 w-3" />
+                    {videoCount} {videoCount === 1 ? "Video" : "Videos"}
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>{videoCount} YouTube {videoCount === 1 ? "video" : "videos"} attached</p>
+                </TooltipContent>
+              </Tooltip>
             )}
           </div>
         </div>
@@ -100,15 +110,22 @@ export function EventCard({ event, showEdit, currentUserId }: EventCardProps) {
           </div>
           {showEdit && currentUserId === event.creatorId && (
             <div className="flex items-center gap-2">
-              <span
-                onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.location.href = `/events/edit/${event.id}` }}
-                className="ml-auto"
-              >
-                <Button variant="outline" size="sm" className="gap-1">
-                  <Pencil className="h-3 w-3" />
-                  Edit
-                </Button>
-              </span>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.location.href = `/accomplishments/edit/${event.id}` }}
+                    className="ml-auto"
+                  >
+                    <Button variant="outline" size="sm" className="gap-1">
+                      <Pencil className="h-3 w-3" />
+                      Edit
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Edit this accomplishment</p>
+                </TooltipContent>
+              </Tooltip>
             </div>
           )}
         </CardContent>

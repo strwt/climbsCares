@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EVENT_CATEGORIES } from "@/lib/types"
-import { getYoutubeEmbedUrl } from "@/lib/youtube"
+import { getYoutubeEmbedUrls } from "@/lib/youtube"
 import { format } from "date-fns"
 import Link from "next/link"
 import {
@@ -72,15 +72,18 @@ export default function EventDetailPage() {
   const eventDate = new Date(event.date)
   const isUpcoming = eventDate >= new Date()
 
-  const youtubeEmbedUrl = event.youtubeLink ? getYoutubeEmbedUrl(event.youtubeLink) : null
+  const youtubeEmbedUrls = getYoutubeEmbedUrls(event.youtubeLinks ?? [])
+  const hasVideos = youtubeEmbedUrls.length > 0
   const hasImages = event.images && event.images.length > 0
   const hasMultipleImages = event.images && event.images.length > 1
 
+  const imageLength = event.images?.length ?? 1
+
   function prevImage() {
-    setActiveImageIndex((prev) => (prev === 0 ? (event.images.length - 1) : prev - 1))
+    setActiveImageIndex((prev) => (prev === 0 ? (imageLength - 1) : prev - 1))
   }
   function nextImage() {
-    setActiveImageIndex((prev) => (prev === event.images.length - 1 ? 0 : prev + 1))
+    setActiveImageIndex((prev) => (prev === imageLength - 1 ? 0 : prev + 1))
   }
 
   return (
@@ -214,22 +217,26 @@ export default function EventDetailPage() {
           </div>
 
           {/* Embedded YouTube Video */}
-          {youtubeEmbedUrl && (
+          {hasVideos && (
             <div className="mb-8">
               <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-foreground" style={{ fontFamily: "var(--font-heading)" }}>
                 <Play className="h-5 w-5 text-red-500" />
-                Event Video
+                Event Videos {youtubeEmbedUrls.length > 1 && `(${youtubeEmbedUrls.length})`}
               </h2>
-              <div className="overflow-hidden rounded-xl border border-border">
-                <div className="relative aspect-video w-full bg-foreground/5">
-                  <iframe
-                    src={youtubeEmbedUrl}
-                    title={`${event.title} - YouTube video`}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowFullScreen
-                    className="absolute inset-0 h-full w-full"
-                  />
-                </div>
+              <div className={`grid gap-4 ${youtubeEmbedUrls.length > 1 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
+                {youtubeEmbedUrls.map((embedUrl, index) => (
+                  <div key={index} className="overflow-hidden rounded-xl border border-border">
+                    <div className="relative aspect-video w-full bg-foreground/5">
+                      <iframe
+                        src={embedUrl}
+                        title={`${event.title} - YouTube video ${index + 1}`}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowFullScreen
+                        className="absolute inset-0 h-full w-full"
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -304,13 +311,15 @@ export default function EventDetailPage() {
                   </div>
                 </div>
               )}
-              {event.youtubeLink && (
+              {hasVideos && (
                 <div className="flex items-start gap-3">
                   <Play className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
                   <div>
-                    <p className="text-sm font-medium text-foreground">Video included</p>
+                    <p className="text-sm font-medium text-foreground">
+                      {youtubeEmbedUrls.length} {youtubeEmbedUrls.length === 1 ? "video" : "videos"} included
+                    </p>
                     <a
-                      href={event.youtubeLink}
+                      href={event.youtubeLinks?.[0] ?? "#"}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-xs text-primary hover:underline"
