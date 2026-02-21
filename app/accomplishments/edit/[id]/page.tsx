@@ -6,16 +6,16 @@ import { useMemo } from "react"
 import { EventForm } from "@/components/event-form"
 
 export default function EditAccomplishmentPage() {
-  const { events } = useApp()
+  const { accomplishments } = useApp()
   const params = useParams()
   const router = useRouter()
-  const eventId = params.id as string
+  const accomplishmentId = params.id as string
 
-  const event = useMemo(() => {
-    return events.find((e) => e.id === eventId)
-  }, [events, eventId])
+  const accomplishment = useMemo(() => {
+    return accomplishments.find((a) => a.id === accomplishmentId)
+  }, [accomplishments, accomplishmentId])
 
-  if (!event) {
+  if (!accomplishment) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center">
         <h1 className="mb-2 text-2xl font-bold text-foreground">
@@ -34,5 +34,5 @@ export default function EditAccomplishmentPage() {
     )
   }
 
-  return <EventForm event={event} />
+  return <EventForm event={accomplishment} />
 }

@@ -43,7 +43,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 }
 
 export default function UserDashboard() {
-  const { currentUser, events, donations } = useApp()
+  const { currentUser, accomplishments, donations } = useApp()
   const router = useRouter()
 
   useEffect(() => {
@@ -59,30 +59,30 @@ export default function UserDashboard() {
   const isPending = currentUser?.status === "pending"
   const isApproved = currentUser?.verified && currentUser?.status === "approved"
 
-  const myEvents = useMemo(() => {
+  const myAccomplishments = useMemo(() => {
     if (!currentUser) return []
-    return events
-      .filter((e) => e.creatorId === currentUser.id && !e.archived)
+    return accomplishments
+      .filter((a) => a.creatorId === currentUser.id && !a.archived)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-  }, [events, currentUser])
+  }, [accomplishments, currentUser])
 
-  const approvedEvents = useMemo(() => myEvents.filter((e) => e.approved), [myEvents])
-  const pendingEvents = useMemo(() => myEvents.filter((e) => !e.approved), [myEvents])
+  const approvedAccomplishments = useMemo(() => myAccomplishments.filter((a) => a.approved), [myAccomplishments])
+  const pendingAccomplishments = useMemo(() => myAccomplishments.filter((a) => !a.approved), [myAccomplishments])
 
-  const upcomingApprovedEvents = useMemo(() => {
-    return events
-      .filter((e) => !e.archived && e.approved && new Date(e.date) >= new Date())
+  const upcomingApprovedAccomplishments = useMemo(() => {
+    return accomplishments
+      .filter((a) => !a.archived && a.approved && new Date(a.date) >= new Date())
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
       .slice(0, 3)
-  }, [events])
+  }, [accomplishments])
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {}
     for (const cat of EVENT_CATEGORIES) {
-      counts[cat.value] = myEvents.filter((e) => e.category === cat.value).length
+      counts[cat.value] = myAccomplishments.filter((a) => a.category === cat.value).length
     }
     return counts
-  }, [myEvents])
+  }, [myAccomplishments])
 
   if (!currentUser || currentUser.role === "admin") return null
 
@@ -196,24 +196,24 @@ export default function UserDashboard() {
 
       {/* Stats Grid */}
       <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
+<StatCard
           icon={Calendar}
           label="My Accomplishments"
-          value={myEvents.length}
+          value={myAccomplishments.length}
           description="Total created"
           tooltip="All accomplishments you've created"
         />
         <StatCard
           icon={CheckCircle}
           label="Approved"
-          value={approvedEvents.length}
+          value={approvedAccomplishments.length}
           description="Live accomplishments"
           tooltip="Published and visible to everyone"
         />
         <StatCard
           icon={Clock}
           label="Pending"
-          value={pendingEvents.length}
+          value={pendingAccomplishments.length}
           description="Awaiting approval"
           tooltip="Waiting for admin approval"
         />
@@ -242,7 +242,7 @@ export default function UserDashboard() {
           )}
         </div>
 
-        {isDeclined ? (
+{isDeclined ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12 text-center">
               <EyeOff className="mb-3 h-10 w-10 text-muted-foreground/50" />
@@ -255,7 +255,7 @@ export default function UserDashboard() {
               </Link>
             </CardContent>
           </Card>
-        ) : myEvents.length === 0 ? (
+        ) : myAccomplishments.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12 text-center">
               <Calendar className="mb-3 h-10 w-10 text-muted-foreground/50" />
@@ -273,10 +273,10 @@ export default function UserDashboard() {
           </Card>
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {approvedEvents.slice(0, 3).map((event) => (
+            {approvedAccomplishments.slice(0, 3).map((accomplishment) => (
               <EventCard
-                key={event.id}
-                event={event}
+                key={accomplishment.id}
+                event={accomplishment}
                 showEdit={!isDeclined && !isPending}
                 currentUserId={currentUser.id}
               />
@@ -286,7 +286,7 @@ export default function UserDashboard() {
       </div>
 
       {/* Upcoming Community Accomplishments */}
-      {upcomingApprovedEvents.length > 0 && (
+      {upcomingApprovedAccomplishments.length > 0 && (
         <div>
           <div className="mb-4 flex items-center justify-between">
             <h2
@@ -303,10 +303,10 @@ export default function UserDashboard() {
             </Link>
           </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {upcomingApprovedEvents.map((event) => (
+            {upcomingApprovedAccomplishments.map((accomplishment) => (
               <EventCard
-                key={event.id}
-                event={event}
+                key={accomplishment.id}
+                event={accomplishment}
                 showEdit={false}
                 currentUserId={currentUser.id}
               />

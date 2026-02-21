@@ -1,50 +1,14 @@
 "use client"
 
-import { createContext, useContext, useState, useCallback, type ReactNode } from "react"
-import type { User, AppEvent, Donation, EventCategory, PaymentMethod } from "./types"
+import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react"
+import type { User, AppEvent, Donation, EventCategory, LocalAccomplishment } from "./types"
+import { supabase, isSupabaseConfigured } from "./supabase"
 
 function generateId() {
   return Math.random().toString(36).substring(2, 15)
 }
 
-const SEED_USERS: User[] = [
-  {
-    id: "admin-1",
-    name: "Admin User",
-    email: "admin@climbs.com",
-    password: "admin123",
-    role: "admin",
-    companyIdImage: "/placeholder-id.jpg",
-    verified: true,
-    status: "approved",
-    createdAt: "2025-01-01T00:00:00Z",
-    archived: false,
-  },
-  {
-    id: "user-1",
-    name: "Maria Santos",
-    email: "maria@climbs.com",
-    password: "user123",
-    role: "user",
-    companyIdImage: "/placeholder-id.jpg",
-    verified: true,
-    status: "approved",
-    createdAt: "2025-02-10T00:00:00Z",
-    archived: false,
-  },
-  {
-    id: "user-2",
-    name: "Juan Dela Cruz",
-    email: "juan@climbs.com",
-    password: "user123",
-    role: "user",
-    companyIdImage: "/placeholder-id.jpg",
-    verified: true,
-    status: "approved",
-    createdAt: "2025-03-15T00:00:00Z",
-    archived: false,
-  },
-]
+// Removed hardcoded SEED_USERS - now using Supabase database for authentication
 
 const SEED_EVENTS: AppEvent[] = [
   {
@@ -147,14 +111,49 @@ const SEED_DONATIONS: Donation[] = [
   },
 ]
 
+// Helper to convert Supabase accomplishment to local format
+function toLocalAccomplishment(acc: {
+  id: string
+  title: string
+  category: EventCategory
+  description: string
+  images: string[]
+  date: string
+  creator_id: string
+  creator_name: string
+  youtube_links?: string[]
+  approved: boolean
+  archived: boolean
+  archived_at?: string
+  created_at: string
+  updated_at: string
+}): LocalAccomplishment {
+  return {
+    id: acc.id,
+    title: acc.title,
+    category: acc.category,
+    description: acc.description,
+    images: acc.images,
+    date: acc.date,
+    creatorId: acc.creator_id,
+    creatorName: acc.creator_name,
+    youtubeLinks: acc.youtube_links,
+    approved: acc.approved,
+    archived: acc.archived,
+    archivedAt: acc.archived_at,
+    createdAt: acc.created_at,
+  }
+}
+
 interface AppContextType {
   currentUser: User | null
   users: User[]
   events: AppEvent[]
   donations: Donation[]
-  login: (email: string, password: string) => User | null
-  logout: () => void
-  register: (name: string, email: string, password: string, companyIdImage: string) => User
+  accomplishments: LocalAccomplishment[]
+  login: (email: string, password: string) => Promise<User | null>
+  logout: () => void | Promise<void>
+  register: (name: string, email: string, password: string, companyIdImage: string, secretCode?: string) => Promise<{ success: boolean; error?: string }>
   createEvent: (event: Omit<AppEvent, "id" | "creatorId" | "creatorName" | "approved" | "archived" | "createdAt">) => AppEvent
   updateUser: (id: string, updates: Partial<User>) => void
   updateEvent: (id: string, updates: Partial<AppEvent>) => void
@@ -178,46 +177,270 @@ interface AppContextType {
   declineUsers: (ids: string[]) => void
   archiveUsers: (ids: string[]) => void
   archiveDonations: (ids: string[]) => void
+  // Accomplishment CRUD operations with Supabase sync
+  createAccomplishment: (accomplishment: Omit<LocalAccomplishment, "id" | "creatorId" | "creatorName" | "approved" | "archived" | "createdAt">) => Promise<LocalAccomplishment | null>
+  updateAccomplishment: (id: string, updates: Partial<LocalAccomplishment>) => Promise<boolean>
+  deleteAccomplishment: (id: string) => Promise<boolean>
+  approveAccomplishment: (id: string) => Promise<boolean>
+  archiveAccomplishment: (id: string) => Promise<boolean>
+  restoreAccomplishment: (id: string) => Promise<boolean>
 }
 
 const AppContext = createContext<AppContextType | null>(null)
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
-  const [users, setUsers] = useState<User[]>(SEED_USERS)
+  const [users, setUsers] = useState<User[]>([])
   const [events, setEvents] = useState<AppEvent[]>(SEED_EVENTS)
   const [donations, setDonations] = useState<Donation[]>(SEED_DONATIONS)
+  const [accomplishments, setAccomplishments] = useState<LocalAccomplishment[]>([])
 
-  const login = useCallback((email: string, password: string): User | null => {
-    const user = users.find((u) => u.email === email && u.password === password && !u.archived)
-    if (user) {
-      setCurrentUser(user)
-      return user
+  // Fetch accomplishments from Supabase on mount
+  useEffect(() => {
+    async function fetchAccomplishments() {
+      if (isSupabaseConfigured() && supabase) {
+        try {
+          const { data, error } = await supabase
+            .from("accomplishments")
+            .select("*")
+            .order("created_at", { ascending: false })
+
+          if (error) {
+            console.error("Error fetching accomplishments:", error.message)
+          } else if (data) {
+            const mappedData = data.map(toLocalAccomplishment)
+            setAccomplishments(mappedData)
+          }
+        } catch (error) {
+          console.error("Error fetching accomplishments:", error)
+        }
+      }
     }
-    return null
-  }, [users])
+    fetchAccomplishments()
+  }, [])
 
-  const logout = useCallback(() => {
+  // Sync events with accomplishments table in Supabase
+  const syncAccomplishment = useCallback(async (
+    operation: "insert" | "update" | "delete",
+    data?: LocalAccomplishment,
+    id?: string
+  ) => {
+    if (!isSupabaseConfigured() || !supabase) return
+
+    try {
+      if (operation === "insert" && data) {
+        const supabaseData = {
+          title: data.title,
+          category: data.category,
+          description: data.description,
+          images: data.images,
+          date: data.date,
+          creator_id: data.creatorId,
+          creator_name: data.creatorName,
+          youtube_links: data.youtubeLinks || [],
+          approved: data.approved,
+          archived: data.archived,
+        }
+
+        const { error } = await supabase
+          .from("accomplishments")
+          .insert(supabaseData)
+
+        if (error) {
+          console.error("Error creating accomplishment in Supabase:", error.message)
+        }
+      } else if (operation === "update" && data) {
+        const supabaseData = {
+          title: data.title,
+          category: data.category,
+          description: data.description,
+          images: data.images,
+          date: data.date,
+          youtube_links: data.youtubeLinks || [],
+          approved: data.approved,
+          archived: data.archived,
+          archived_at: data.archivedAt,
+        }
+
+        const { error } = await supabase
+          .from("accomplishments")
+          .update(supabaseData)
+          .eq("id", data.id)
+
+        if (error) {
+          console.error("Error updating accomplishment in Supabase:", error.message)
+        }
+      } else if (operation === "delete" && id) {
+        const { error } = await supabase
+          .from("accomplishments")
+          .delete()
+          .eq("id", id)
+
+        if (error) {
+          console.error("Error deleting accomplishment in Supabase:", error.message)
+        }
+      }
+    } catch (error) {
+      console.error("Error syncing accomplishment:", error)
+    }
+  }, [])
+
+  const login = useCallback(async (email: string, password: string): Promise<User | null> => {
+    // Try Supabase authentication first if configured
+    if (isSupabaseConfigured() && supabase) {
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        })
+        
+        if (error) {
+          console.error("Supabase login error:", error.message)
+          return null
+        } else if (data.user) {
+          // Fetch user profile from the profiles table
+          let profileData = null
+          try {
+            const { data: profile, error: profileError } = await supabase
+              .from("profiles")
+              .select("*")
+              .eq("id", data.user.id)
+              .single()
+            
+            if (profileError) {
+              console.warn("Could not fetch profile:", profileError.message)
+            } else {
+              profileData = profile
+            }
+          } catch (profileErr) {
+            console.warn("Error fetching profile:", profileErr)
+          }
+
+          // Get user data from metadata or profile
+          const user: User = {
+            id: data.user.id,
+            name: profileData?.name || data.user.user_metadata?.name || email.split('@')[0],
+            email: data.user.email || email,
+            password: '',
+            role: profileData?.role || data.user.user_metadata?.role || 'user',
+            companyIdImage: profileData?.company_id_image || data.user.user_metadata?.company_id_image || '',
+            verified: profileData?.verified ?? (data.user.email_confirmed_at ? true : false),
+            status: profileData?.status || 'approved',
+            createdAt: profileData?.created_at || data.user.created_at,
+            archived: profileData?.archived || false,
+          }
+          
+          // Add to users list if not exists
+          setUsers(prev => {
+            const existingUser = prev.find(u => u.email === email)
+            if (!existingUser) {
+              return [...prev, user]
+            }
+            return prev.map(u => u.email === email ? user : u)
+          })
+          
+          setCurrentUser(user)
+          return user
+        }
+      } catch (error) {
+        console.error("Supabase login exception:", error)
+      }
+    }
+
+    // No fallback - Supabase is now the only auth method
+    return null
+  }, [])
+
+  const logout = useCallback(async () => {
+    // Sign out from Supabase if configured
+    if (isSupabaseConfigured() && supabase) {
+      try {
+        await supabase.auth.signOut()
+      } catch (error) {
+        console.error("Supabase logout error:", error)
+      }
+    }
     setCurrentUser(null)
   }, [])
 
-  const register = useCallback((name: string, email: string, password: string, companyIdImage: string): User => {
+  const register = useCallback(async (name: string, email: string, password: string, companyIdImage: string, secretCode?: string): Promise<{ success: boolean; error?: string }> => {
+    // Try Supabase registration first if configured
+    if (isSupabaseConfigured() && supabase) {
+      try {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              name,
+              company_id_image: companyIdImage,
+              role: secretCode === "admin-secret-2024" ? "admin" : "user",
+            },
+          },
+        })
+        
+        if (error) {
+          console.error("Supabase registration error:", error.message)
+          return { success: false, error: error.message }
+        }
+        
+        if (data.user) {
+          // User created in Supabase
+          const newUser: User = {
+            id: data.user.id,
+            name,
+            email,
+            password: '',
+            role: secretCode === "admin-secret-2024" ? "admin" : "user",
+            companyIdImage,
+            verified: false, // Will need email confirmation
+            status: "pending",
+            createdAt: data.user.created_at,
+            archived: false,
+          }
+          
+          setUsers((prev) => [...prev, newUser])
+          setCurrentUser(newUser)
+          
+          // Check if email confirmation is required
+          if (data.session === null) {
+            return { success: true, error: "check your email to confirm your account" }
+          }
+          
+          return { success: true }
+        }
+      } catch (error) {
+        console.error("Supabase registration exception:", error)
+        return { success: false, error: "Registration failed. Please try again." }
+      }
+    }
+
+    // Fallback to local registration
+    // Check if user with this email already exists
+    const existingUser = users.find((u) => u.email === email)
+    if (existingUser) {
+      return { success: false, error: "An account with this email already exists." }
+    }
+
+    // Determine role based on secret code (admin registration)
+    const isAdmin = secretCode === "admin-secret-2024"
+
     const newUser: User = {
       id: generateId(),
       name,
       email,
       password,
-      role: "user",
+      role: isAdmin ? "admin" : "user",
       companyIdImage,
-      verified: false,
-      status: "pending",
+      verified: isAdmin, // Auto-verify admins
+      status: isAdmin ? "approved" : "pending",
       createdAt: new Date().toISOString(),
       archived: false,
     }
     setUsers((prev) => [...prev, newUser])
     setCurrentUser(newUser)
-    return newUser
-  }, [])
+    return { success: true }
+  }, [users])
 
   const createEvent = useCallback((event: Omit<AppEvent, "id" | "creatorId" | "creatorName" | "approved" | "archived" | "createdAt">): AppEvent => {
     const newEvent: AppEvent = {
@@ -327,6 +550,77 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDonations((prev) => prev.map((d) => (ids.includes(d.id) ? { ...d, archived: true, archivedAt: new Date().toISOString() } : d)))
   }, [])
 
+  // Accomplishment CRUD operations with Supabase sync
+  const createAccomplishment = useCallback(async (
+    accomplishment: Omit<LocalAccomplishment, "id" | "creatorId" | "creatorName" | "approved" | "archived" | "createdAt">
+  ): Promise<LocalAccomplishment | null> => {
+    // Auto-approve if user is verified or is admin
+    const approved = currentUser?.verified || currentUser?.role === "admin"
+    
+    const newAccomplishment: LocalAccomplishment = {
+      ...accomplishment,
+      id: generateId(),
+      creatorId: currentUser!.id,
+      creatorName: currentUser!.name,
+      approved,
+      archived: false,
+      createdAt: new Date().toISOString(),
+    }
+
+    // Update local state
+    setAccomplishments((prev) => [newAccomplishment, ...prev])
+
+    // Sync to Supabase
+    await syncAccomplishment("insert", newAccomplishment)
+
+    return newAccomplishment
+  }, [currentUser, syncAccomplishment])
+
+  const updateAccomplishment = useCallback(async (
+    id: string,
+    updates: Partial<LocalAccomplishment>
+  ): Promise<boolean> => {
+    const existingAccomplishment = accomplishments.find((a) => a.id === id)
+    if (!existingAccomplishment) return false
+
+    const updatedAccomplishment: LocalAccomplishment = {
+      ...existingAccomplishment,
+      ...updates,
+    }
+
+    // Update local state
+    setAccomplishments((prev) =>
+      prev.map((a) => (a.id === id ? updatedAccomplishment : a))
+    )
+
+    // Sync to Supabase
+    await syncAccomplishment("update", updatedAccomplishment)
+
+    return true
+  }, [accomplishments, syncAccomplishment])
+
+  const deleteAccomplishment = useCallback(async (id: string): Promise<boolean> => {
+    // Update local state
+    setAccomplishments((prev) => prev.filter((a) => a.id !== id))
+
+    // Sync to Supabase
+    await syncAccomplishment("delete", undefined, id)
+
+    return true
+  }, [syncAccomplishment])
+
+  const approveAccomplishment = useCallback(async (id: string): Promise<boolean> => {
+    return updateAccomplishment(id, { approved: true })
+  }, [updateAccomplishment])
+
+  const archiveAccomplishment = useCallback(async (id: string): Promise<boolean> => {
+    return updateAccomplishment(id, { archived: true, archivedAt: new Date().toISOString() })
+  }, [updateAccomplishment])
+
+  const restoreAccomplishment = useCallback(async (id: string): Promise<boolean> => {
+    return updateAccomplishment(id, { archived: false, archivedAt: undefined })
+  }, [updateAccomplishment])
+
   return (
     <AppContext.Provider
       value={{
@@ -334,6 +628,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         users,
         events,
         donations,
+        accomplishments,
         login,
         logout,
         register,
@@ -359,6 +654,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         declineUsers,
         archiveUsers,
         archiveDonations,
+        createAccomplishment,
+        updateAccomplishment,
+        deleteAccomplishment,
+        approveAccomplishment,
+        archiveAccomplishment,
+        restoreAccomplishment,
       }}
     >
       {children}

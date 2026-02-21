@@ -4,6 +4,7 @@ import { Analytics } from '@vercel/analytics/next'
 import { AppProvider } from '@/lib/app-context'
 import { Navbar } from '@/components/navbar'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { Toaster } from '@/components/ui/toaster'
 import './globals.css'
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
@@ -34,6 +35,7 @@ export default function RootLayout({
             </main>
           </TooltipProvider>
         </AppProvider>
+        <Toaster />
         <Analytics />
       </body>
     </html>

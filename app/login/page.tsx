@@ -16,15 +16,27 @@ export default function LoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
+  const [isLoading, setIsLoading] = useState(false)
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError("")
-    const user = login(email, password)
-    if (user) {
-      router.push(user.role === "admin" ? "/admin" : "/dashboard")
-    } else {
-      setError("Invalid email or password. Please try again.")
+    setIsLoading(true)
+
+    try {
+      const user = await login(email, password)
+      
+      if (user) {
+        // Get the current user from context after login
+        router.push("/dashboard")
+      } else {
+        setError("Invalid email or password. Please try again.")
+      }
+    } catch (err) {
+      console.error("Login error:", err)
+      setError("An error occurred during login. Please try again.")
+    } finally {
+      setIsLoading(false)
     }
   }
 
@@ -67,9 +79,9 @@ export default function LoginPage() {
                 required
               />
             </div>
-            <Button type="submit" className="mt-2 gap-2">
+            <Button type="submit" className="mt-2 gap-2" disabled={isLoading}>
               <LogIn className="h-4 w-4" />
-              Sign In
+              {isLoading ? "Signing in..." : "Sign In"}
             </Button>
             <p className="text-center text-sm text-muted-foreground">
               {"Don't have an account? "}
@@ -77,11 +89,7 @@ export default function LoginPage() {
                 Register here
               </Link>
             </p>
-            <div className="rounded-lg border border-border bg-muted/50 p-3">
-              <p className="mb-1 text-xs font-medium text-foreground">Demo Accounts:</p>
-              <p className="text-xs text-muted-foreground">Admin: admin@climbs.com / admin123</p>
-              <p className="text-xs text-muted-foreground">User: maria@climbs.com / user123</p>
-            </div>
+
           </form>
         </CardContent>
       </Card>

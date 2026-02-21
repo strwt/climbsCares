@@ -63,3 +63,38 @@ export interface Donation {
   archived: boolean
   archivedAt?: string
 }
+
+// Accomplishment type with Supabase field names
+export interface Accomplishment {
+  id: string
+  title: string
+  category: EventCategory
+  description: string
+  images: string[]
+  date: string
+  creator_id: string
+  creator_name: string
+  youtube_links?: string[]
+  approved: boolean
+  archived: boolean
+  archived_at?: string
+  created_at: string
+  updated_at: string
+}
+
+// Local Accomplishment type (used in app context)
+export interface LocalAccomplishment {
+  id: string
+  title: string
+  category: EventCategory
+  description: string
+  images: string[]
+  date: string
+  creatorId: string
+  creatorName: string
+  youtubeLinks?: string[]
+  approved: boolean
+  archived: boolean
+  archivedAt?: string
+  createdAt: string
+}

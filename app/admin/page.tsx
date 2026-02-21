@@ -1,4 +1,4 @@
-"use client"
+  "use client"
 
 import { useState, useMemo } from "react"
 import { useApp } from "@/lib/app-context"
@@ -26,14 +26,16 @@ import {
   Clock,
   Archive,
 } from "lucide-react"
+import { useToast } from "@/components/ui/use-toast"
 import Link from "next/link"
 
 export default function AdminDashboard() {
-  const { currentUser, users, events, donations, approveEvent, archiveEvent, deleteEvent, archiveDonation, archiveUser, approveUser, declineUser, approveEvents, archiveEvents, deleteEvents, approveUsers, declineUsers, archiveUsers, archiveDonations } = useApp()
+  const { currentUser, users, accomplishments, donations, approveAccomplishment, archiveAccomplishment, deleteAccomplishment, archiveDonation, archiveUser, approveUser, declineUser, approveUsers, declineUsers, archiveUsers, archiveDonations } = useApp()
   const router = useRouter()
+  const { toast } = useToast()
   const [globalSearch, setGlobalSearch] = useState("")
   const [selectedUser, setSelectedUser] = useState<any>(null)
-  const [selectedEventIds, setSelectedEventIds] = useState<string[]>([])
+  const [selectedAccomplishmentIds, setSelectedAccomplishmentIds] = useState<string[]>([])
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([])
   const [selectedDonationIds, setSelectedDonationIds] = useState<string[]>([])
 
@@ -46,46 +48,70 @@ export default function AdminDashboard() {
   if (!currentUser || currentUser.role !== "admin") return null
 
   const activeUsers = users.filter((u) => !u.archived)
-  const activeEvents = events.filter((e) => !e.archived)
+  const activeAccomplishments = accomplishments.filter((a) => !a.archived)
   const activeDonations = donations.filter((d) => !d.archived)
-  const pendingEvents = activeEvents.filter((e) => !e.approved)
+  const pendingAccomplishments = activeAccomplishments.filter((a) => !a.approved)
   const totalDonated = activeDonations.reduce((sum, d) => sum + d.amount, 0)
 
   const handleApproveUser = (id: string) => {
     approveUser(id)
     setSelectedUser(null)
+    toast({
+      title: "User approved",
+      description: "The user has been verified and approved successfully.",
+      variant: "default",
+      className: "bg-success text-white border-success",
+    })
   }
 
   const handleDeclineUser = (id: string) => {
     declineUser(id)
     setSelectedUser(null)
+    toast({
+      title: "User declined",
+      description: "The user's registration request has been declined.",
+      variant: "destructive",
+    })
   }
 
-  // Bulk action handlers for events
-  const handleBulkApproveEvents = () => {
-    approveEvents(selectedEventIds)
-    setSelectedEventIds([])
+// Bulk action handlers for accomplishments
+  const handleBulkApproveAccomplishments = () => {
+    selectedAccomplishmentIds.forEach(id => approveAccomplishment(id))
+    setSelectedAccomplishmentIds([])
   }
 
-  const handleBulkArchiveEvents = () => {
-    archiveEvents(selectedEventIds)
-    setSelectedEventIds([])
+  const handleBulkArchiveAccomplishments = () => {
+    selectedAccomplishmentIds.forEach(id => archiveAccomplishment(id))
+    setSelectedAccomplishmentIds([])
   }
 
-  const handleBulkDeleteEvents = () => {
-    deleteEvents(selectedEventIds)
-    setSelectedEventIds([])
+  const handleBulkDeleteAccomplishments = () => {
+    selectedAccomplishmentIds.forEach(id => deleteAccomplishment(id))
+    setSelectedAccomplishmentIds([])
   }
 
   // Bulk action handlers for users
   const handleBulkApproveUsers = () => {
+    const count = selectedUserIds.length
     approveUsers(selectedUserIds)
     setSelectedUserIds([])
+    toast({
+      title: "Users approved",
+      description: `${count} user${count > 1 ? 's have' : ' has'} been verified and approved successfully.`,
+      variant: "default",
+      className: "bg-success text-white border-success",
+    })
   }
 
   const handleBulkDeclineUsers = () => {
+    const count = selectedUserIds.length
     declineUsers(selectedUserIds)
     setSelectedUserIds([])
+    toast({
+      title: "Users declined",
+      description: `${count} user${count > 1 ? 's have' : ' has'} been declined.`,
+      variant: "destructive",
+    })
   }
 
   const handleBulkArchiveUsers = () => {
@@ -108,10 +134,10 @@ export default function AdminDashboard() {
         <p className="text-sm text-muted-foreground">Manage users, accomplishments, and donations.</p>
       </div>
 
-      <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+<div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard icon={Users} label="Total Users" value={activeUsers.length} tooltip="All registered users" />
-        <StatCard icon={Calendar} label="Total Accomplishments" value={activeEvents.length} tooltip="All published accomplishments" />
-        <StatCard icon={Clock} label="Pending Approval" value={pendingEvents.length} tooltip="Accomplishments awaiting approval" />
+        <StatCard icon={Calendar} label="Total Accomplishments" value={activeAccomplishments.length} tooltip="All published accomplishments" />
+        <StatCard icon={Clock} label="Pending Approval" value={pendingAccomplishments.length} tooltip="Accomplishments awaiting approval" />
         <StatCard icon={DollarSign} label="Total Donated" value={`PHP ${totalDonated.toLocaleString()}`} tooltip="Total amount donated" />
       </div>
 
@@ -164,29 +190,29 @@ export default function AdminDashboard() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="events">
-          <EventsTable 
-            events={activeEvents} 
+<TabsContent value="events">
+          <AccomplishmentsTable 
+            accomplishments={activeAccomplishments} 
             search={globalSearch} 
-            selectedIds={selectedEventIds}
-            onSelectAll={(ids) => setSelectedEventIds(ids)}
-            onSelect={(id) => setSelectedEventIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id])}
-            onApprove={approveEvent} 
-            onArchive={archiveEvent} 
-            onDelete={deleteEvent}
-            onBulkApprove={handleBulkApproveEvents}
-            onBulkArchive={handleBulkArchiveEvents}
-            onBulkDelete={handleBulkDeleteEvents}
+            selectedIds={selectedAccomplishmentIds}
+            onSelectAll={(ids: string[]) => setSelectedAccomplishmentIds(ids)}
+            onSelect={(id: string) => setSelectedAccomplishmentIds(prev => prev.includes(id) ? prev.filter((i: string) => i !== id) : [...prev, id])}
+            onApprove={approveAccomplishment} 
+            onArchive={archiveAccomplishment} 
+            onDelete={deleteAccomplishment}
+            onBulkApprove={handleBulkApproveAccomplishments}
+            onBulkArchive={handleBulkArchiveAccomplishments}
+            onBulkDelete={handleBulkDeleteAccomplishments}
           />
         </TabsContent>
 
-        <TabsContent value="users">
+<TabsContent value="users">
           <UsersTable 
             users={activeUsers} 
             search={globalSearch} 
             selectedIds={selectedUserIds}
-            onSelectAll={(ids) => setSelectedUserIds(ids)}
-            onSelect={(id) => setSelectedUserIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id])}
+            onSelectAll={(ids: string[]) => setSelectedUserIds(ids)}
+            onSelect={(id: string) => setSelectedUserIds(prev => prev.includes(id) ? prev.filter((i: string) => i !== id) : [...prev, id])}
             onArchive={archiveUser} 
             onApprove={approveUser} 
             onDecline={declineUser}
@@ -202,8 +228,8 @@ export default function AdminDashboard() {
             donations={activeDonations} 
             search={globalSearch}
             selectedIds={selectedDonationIds}
-            onSelectAll={(ids) => setSelectedDonationIds(ids)}
-            onSelect={(id) => setSelectedDonationIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id])}
+            onSelectAll={(ids: string[]) => setSelectedDonationIds(ids)}
+            onSelect={(id: string) => setSelectedDonationIds(prev => prev.includes(id) ? prev.filter((i: string) => i !== id) : [...prev, id])}
             onArchive={archiveDonation}
             onBulkArchive={handleBulkArchiveDonations}
           />
@@ -321,8 +347,8 @@ function StatCard({ icon: Icon, label, value, tooltip }: { icon: typeof Users; l
   )
 }
 
-function EventsTable({
-  events,
+function AccomplishmentsTable({
+  accomplishments,
   search,
   selectedIds,
   onSelectAll,
@@ -334,7 +360,7 @@ function EventsTable({
   onBulkArchive,
   onBulkDelete,
 }: {
-  events: any[]
+  accomplishments: any[]
   search: string
   selectedIds: string[]
   onSelectAll: (ids: string[]) => void
@@ -347,21 +373,21 @@ function EventsTable({
   onBulkDelete: () => void
 }) {
   const filtered = useMemo(() => {
-    if (!search) return events
+    if (!search) return accomplishments
     const q = search.toLowerCase()
-    return events.filter(
-      (e: any) =>
-        e.title.toLowerCase().includes(q) ||
-        e.creatorName.toLowerCase().includes(q) ||
-        e.category.toLowerCase().includes(q)
+    return accomplishments.filter(
+      (a: any) =>
+        a.title.toLowerCase().includes(q) ||
+        a.creatorName.toLowerCase().includes(q) ||
+        a.category.toLowerCase().includes(q)
     )
-  }, [events, search])
+  }, [accomplishments, search])
 
   const handleSelectAll = () => {
     if (selectedIds.length === filtered.length) {
       onSelectAll([])
     } else {
-      onSelectAll(filtered.map((e: any) => e.id))
+onSelectAll(filtered.map((a: any) => a.id))
     }
   }
 
@@ -411,29 +437,29 @@ function EventsTable({
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((event: any) => {
-                  const catLabel = EVENT_CATEGORIES.find((c) => c.value === event.category)?.label ?? event.category
+                {filtered.map((accomplishment: any) => {
+                  const catLabel = EVENT_CATEGORIES.find((c) => c.value === accomplishment.category)?.label ?? accomplishment.category
                   return (
-                    <tr key={event.id} className="border-b border-border/50 last:border-0">
+                    <tr key={accomplishment.id} className="border-b border-border/50 last:border-0">
                       <td className="py-3 pr-4">
                         <Checkbox 
-                          checked={selectedIds.includes(event.id)}
-                          onCheckedChange={() => onSelect(event.id)}
+                          checked={selectedIds.includes(accomplishment.id)}
+                          onCheckedChange={() => onSelect(accomplishment.id)}
                         />
                       </td>
                       <td className="py-3 pr-4">
                         <Link
-                          href={`/accomplishments/${event.id}`}
+                          href={`/accomplishments/${accomplishment.id}`}
                           className="font-medium text-black hover:text-blue-600 no-underline"
                         >
-                          {event.title}
+                          {accomplishment.title}
                         </Link>
                       </td>
                       <td className="py-3 pr-4 text-muted-foreground">{catLabel}</td>
-                      <td className="py-3 pr-4 text-muted-foreground">{event.creatorName}</td>
-                      <td className="py-3 pr-4 text-muted-foreground">{format(new Date(event.date), "MMM d, yyyy")}</td>
+                      <td className="py-3 pr-4 text-muted-foreground">{accomplishment.creatorName}</td>
+                      <td className="py-3 pr-4 text-muted-foreground">{format(new Date(accomplishment.date), "MMM d, yyyy")}</td>
                       <td className="py-3 pr-4">
-                        {event.approved ? (
+                        {accomplishment.approved ? (
                           <Badge variant="secondary" className="bg-success/10 text-success border-0">Approved</Badge>
                         ) : (
                           <Badge variant="secondary" className="bg-warning/10 text-warning-foreground border-0">Pending</Badge>
@@ -441,10 +467,10 @@ function EventsTable({
                       </td>
                       <td className="py-3">
                         <div className="flex items-center gap-1">
-                          {!event.approved && (
+                          {!accomplishment.approved && (
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <Button variant="ghost" size="sm" className="h-8 text-success" onClick={() => onApprove(event.id)}>
+                                <Button variant="ghost" size="sm" className="h-8 text-success" onClick={() => onApprove(accomplishment.id)}>
                                   <CheckCircle className="h-3.5 w-3.5" />
                                 </Button>
                               </TooltipTrigger>
@@ -455,7 +481,7 @@ function EventsTable({
                           )}
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <Button variant="ghost" size="sm" className="h-8 text-destructive" onClick={() => onArchive(event.id)}>
+                              <Button variant="ghost" size="sm" className="h-8 text-destructive" onClick={() => onArchive(accomplishment.id)}>
                                 <Archive className="h-3.5 w-3.5" />
                               </Button>
                             </TooltipTrigger>
@@ -465,7 +491,7 @@ function EventsTable({
                           </Tooltip>
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <Button variant="ghost" size="sm" className="h-8 text-red-600" onClick={() => onDelete(event.id)}>
+                              <Button variant="ghost" size="sm" className="h-8 text-red-600" onClick={() => onDelete(accomplishment.id)}>
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
                             </TooltipTrigger>

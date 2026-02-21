@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useApp } from "@/lib/app-context"
-import { EVENT_CATEGORIES, type EventCategory, type AppEvent } from "@/lib/types"
+import { EVENT_CATEGORIES, type EventCategory, type LocalAccomplishment } from "@/lib/types"
 import { getYoutubeEmbedUrl } from "@/lib/youtube"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -15,12 +15,14 @@ import { ArrowLeft, Upload, X, ImageIcon, Play, Plus, Video } from "lucide-react
 import Link from "next/link"
 
 interface EventFormProps {
-  event?: AppEvent
+  event?: LocalAccomplishment
 }
 
 export function EventForm({ event }: EventFormProps) {
-  const { createEvent, updateEvent } = useApp()
+  const { createAccomplishment, updateAccomplishment } = useApp()
   const router = useRouter()
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [title, setTitle] = useState(event?.title ?? "")
   const [category, setCategory] = useState<EventCategory | "">(event?.category ?? "")
   const [description, setDescription] = useState(event?.description ?? "")
@@ -60,33 +62,56 @@ export function EventForm({ event }: EventFormProps) {
     setYoutubeLinks((prev) => prev.filter((_, i) => i !== index))
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!title || !category || !description || !date) return
 
-    // Filter out empty YouTube links
-    const filteredYoutubeLinks = youtubeLinks.filter((link) => link.trim() !== "")
+    setIsSubmitting(true)
+    setError(null)
 
-    if (event) {
-      updateEvent(event.id, {
-        title,
-        category: category as EventCategory,
-        description,
-        date,
-        images,
-        youtubeLinks: filteredYoutubeLinks.length > 0 ? filteredYoutubeLinks : undefined,
-      })
-    } else {
-      createEvent({
-        title,
-        category: category as EventCategory,
-        description,
-        date,
-        images,
-        youtubeLinks: filteredYoutubeLinks.length > 0 ? filteredYoutubeLinks : undefined,
-      })
+    try {
+      // Filter out empty YouTube links
+      const filteredYoutubeLinks = youtubeLinks.filter((link) => link.trim() !== "")
+
+      if (event) {
+        // Update existing accomplishment - sync to database
+        const success = await updateAccomplishment(event.id, {
+          title,
+          category: category as EventCategory,
+          description,
+          date,
+          images,
+          youtubeLinks: filteredYoutubeLinks.length > 0 ? filteredYoutubeLinks : undefined,
+        })
+        
+        if (!success) {
+          setError("Failed to update accomplishment. Please try again.")
+          return
+        }
+      } else {
+        // Create new accomplishment - sync to database
+        const result = await createAccomplishment({
+          title,
+          category: category as EventCategory,
+          description,
+          date,
+          images,
+          youtubeLinks: filteredYoutubeLinks.length > 0 ? filteredYoutubeLinks : undefined,
+        })
+        
+        if (!result) {
+          setError("Failed to create accomplishment. Please try again.")
+          return
+        }
+      }
+      
+      router.push("/accomplishments")
+    } catch (err) {
+      console.error("Error saving accomplishment:", err)
+      setError("An unexpected error occurred. Please try again.")
+    } finally {
+      setIsSubmitting(false)
     }
-    router.push("/accomplishments")
   }
 
   return (
@@ -100,11 +125,16 @@ export function EventForm({ event }: EventFormProps) {
           <CardTitle>{event ? "Edit Accomplishment" : "Create New Accomplishment"}</CardTitle>
           <CardDescription>
             {event
-              ? "Update the details of your accomplishment below."
-              : "Fill in the details below to document a new community service accomplishment."}
+              ? "Update the details of your accomplishment below. Changes will be saved to the database."
+              : "Fill in the details below to document a new community service accomplishment. It will be saved to the database."}
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {error && (
+            <div className="mb-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+              {error}
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="flex flex-col gap-5">
             <div className="flex flex-col gap-2">
               <Label htmlFor="title">Title</Label>
@@ -279,11 +309,11 @@ export function EventForm({ event }: EventFormProps) {
             </div>
 
             <div className="flex items-center gap-3 pt-2">
-              <Button type="submit" className="flex-1">
-                {event ? "Save Changes" : "Create Accomplishment"}
+              <Button type="submit" className="flex-1" disabled={isSubmitting}>
+                {isSubmitting ? "Saving..." : event ? "Save Changes" : "Create Accomplishment"}
               </Button>
               <Link href="/accomplishments">
-                <Button variant="outline" type="button">
+                <Button variant="outline" type="button" disabled={isSubmitting}>
                   Cancel
                 </Button>
               </Link>

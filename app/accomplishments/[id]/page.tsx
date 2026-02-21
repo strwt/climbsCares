@@ -21,7 +21,6 @@ import {
   Users,
   Heart,
   Clock,
-  CheckCircle,
   ChevronLeft,
   ChevronRight,
   Play,
@@ -38,18 +37,18 @@ const CATEGORY_CONFIG: Record<string, { icon: typeof TreePine; color: string; bg
 }
 
 export default function AccomplishmentDetailPage() {
-  const { events, currentUser } = useApp()
+  const { accomplishments, currentUser } = useApp()
   const params = useParams()
   const router = useRouter()
-  const eventId = params.id as string
+  const accomplishmentId = params.id as string
   const [activeImageIndex, setActiveImageIndex] = useState(0)
   const [lightboxOpen, setLightboxOpen] = useState(false)
 
-  const event = useMemo(() => {
-    return events.find((e) => e.id === eventId)
-  }, [events, eventId])
+  const accomplishment = useMemo(() => {
+    return accomplishments.find((a) => a.id === accomplishmentId)
+  }, [accomplishments, accomplishmentId])
 
-  if (!event) {
+  if (!accomplishment) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center">
         <Calendar className="mx-auto mb-4 h-12 w-12 text-muted-foreground/40" />
@@ -67,19 +66,19 @@ export default function AccomplishmentDetailPage() {
     )
   }
 
-  const categoryLabel = EVENT_CATEGORIES.find((c) => c.value === event.category)?.label ?? event.category
-  const config = CATEGORY_CONFIG[event.category] ?? { icon: Heart, color: "bg-muted text-muted-foreground", bg: "from-primary/20 to-accent/10" }
+  const categoryLabel = EVENT_CATEGORIES.find((c) => c.value === accomplishment.category)?.label ?? accomplishment.category
+  const config = CATEGORY_CONFIG[accomplishment.category] ?? { icon: Heart, color: "bg-muted text-muted-foreground", bg: "from-primary/20 to-accent/10" }
   const Icon = config.icon
-  const canEdit = currentUser?.id === event.creatorId
-  const eventDate = new Date(event.date)
-  const isUpcoming = eventDate >= new Date()
+  const canEdit = currentUser?.id === accomplishment.creatorId
+  const accomplishmentDate = new Date(accomplishment.date)
+  const isUpcoming = accomplishmentDate >= new Date()
 
-  const youtubeEmbedUrls = getYoutubeEmbedUrls(event.youtubeLinks)
+  const youtubeEmbedUrls = getYoutubeEmbedUrls(accomplishment.youtubeLinks)
   const hasVideos = youtubeEmbedUrls.length > 0
-  const hasImages = event.images && event.images.length > 0
-  const hasMultipleImages = event.images && event.images.length > 1
+  const hasImages = accomplishment.images && accomplishment.images.length > 0
+  const hasMultipleImages = accomplishment.images && accomplishment.images.length > 1
 
-  const imageLength = event.images?.length ?? 1
+  const imageLength = accomplishment.images?.length ?? 1
 
   function prevImage() {
     setActiveImageIndex((prev) => (prev === 0 ? (imageLength - 1) : prev - 1))
@@ -106,8 +105,8 @@ export default function AccomplishmentDetailPage() {
         {hasImages ? (
           <>
             <img
-              src={event.images[activeImageIndex]}
-              alt={`${event.title} - image ${activeImageIndex + 1}`}
+              src={accomplishment.images[activeImageIndex]}
+              alt={`${accomplishment.title} - image ${activeImageIndex + 1}`}
               className="h-64 w-full cursor-pointer object-cover sm:h-80 md:h-96"
               onClick={() => setLightboxOpen(true)}
             />
@@ -130,7 +129,7 @@ export default function AccomplishmentDetailPage() {
                 <div className="absolute bottom-3 right-3">
                   <Badge variant="secondary" className="gap-1 border-0 bg-foreground/60 text-background text-xs">
                     <ImageIcon className="h-3 w-3" />
-                    {activeImageIndex + 1} / {event.images.length}
+                    {activeImageIndex + 1} / {accomplishment.images.length}
                   </Badge>
                 </div>
               </>
@@ -157,7 +156,7 @@ export default function AccomplishmentDetailPage() {
       {/* Image Thumbnails Strip */}
       {hasMultipleImages && (
         <div className="mb-8 flex gap-2 overflow-x-auto pb-2">
-          {event.images.map((img, i) => (
+          {accomplishment.images.map((img, i) => (
             <button
               key={i}
               onClick={() => setActiveImageIndex(i)}
@@ -179,22 +178,22 @@ export default function AccomplishmentDetailPage() {
             className="mb-4 text-2xl font-bold leading-tight text-foreground text-balance md:text-3xl lg:text-4xl"
             style={{ fontFamily: "var(--font-heading)" }}
           >
-            {event.title}
+            {accomplishment.title}
           </h1>
 
           <div className="mb-6 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <Calendar className="h-4 w-4" />
-              {format(eventDate, "MMMM d, yyyy")}
+              {format(accomplishmentDate, "MMMM d, yyyy")}
             </span>
             <span className="flex items-center gap-1.5">
               <User className="h-4 w-4" />
-              {event.creatorName}
+              {accomplishment.creatorName}
             </span>
             <span className="flex items-center gap-1.5">
               <Clock className="h-4 w-4" />
               {"Posted "}
-              {format(new Date(event.createdAt), "MMM d, yyyy")}
+              {format(new Date(accomplishment.createdAt), "MMM d, yyyy")}
             </span>
           </div>
 
@@ -203,7 +202,7 @@ export default function AccomplishmentDetailPage() {
               About This Accomplishment
             </h2>
             <p className="whitespace-pre-wrap leading-relaxed text-muted-foreground">
-              {event.description}
+              {accomplishment.description}
             </p>
           </div>
 
@@ -220,7 +219,7 @@ export default function AccomplishmentDetailPage() {
                     <div className="relative aspect-video w-full bg-foreground/5">
                       <iframe
                         src={embedUrl}
-                        title={`${event.title} - YouTube video ${index + 1}`}
+                        title={`${accomplishment.title} - YouTube video ${index + 1}`}
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                         allowFullScreen
                         className="absolute inset-0 h-full w-full"
@@ -242,7 +241,7 @@ export default function AccomplishmentDetailPage() {
               {canEdit && (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Link href={`/accomplishments/edit/${event.id}`}>
+                    <Link href={`/accomplishments/edit/${accomplishment.id}`}>
                       <Button variant="outline" className="w-full gap-2">
                         <Pencil className="h-4 w-4" />
                         Edit Accomplishment
@@ -291,7 +290,7 @@ export default function AccomplishmentDetailPage() {
                 <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <div>
                   <p className="text-sm font-medium text-foreground">
-                    {format(eventDate, "EEEE, MMMM d, yyyy")}
+                    {format(accomplishmentDate, "EEEE, MMMM d, yyyy")}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {isUpcoming ? "Upcoming event" : "Past event"}
@@ -301,7 +300,7 @@ export default function AccomplishmentDetailPage() {
               <div className="flex items-start gap-3">
                 <User className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <div>
-                  <p className="text-sm font-medium text-foreground">{event.creatorName}</p>
+                  <p className="text-sm font-medium text-foreground">{accomplishment.creatorName}</p>
                   <p className="text-xs text-muted-foreground">Event organizer</p>
                 </div>
               </div>
@@ -317,7 +316,7 @@ export default function AccomplishmentDetailPage() {
                   <ImageIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                   <div>
                     <p className="text-sm font-medium text-foreground">
-                      {event.images.length} {event.images.length === 1 ? "photo" : "photos"}
+                      {accomplishment.images.length} {accomplishment.images.length === 1 ? "photo" : "photos"}
                     </p>
                     <p className="text-xs text-muted-foreground">Attached media</p>
                   </div>
@@ -354,8 +353,8 @@ export default function AccomplishmentDetailPage() {
           </button>
           <div className="relative max-h-[90vh] max-w-[90vw]" onClick={(e) => e.stopPropagation()}>
             <img
-              src={event.images[activeImageIndex]}
-              alt={`${event.title} - image ${activeImageIndex + 1}`}
+              src={accomplishment.images[activeImageIndex]}
+              alt={`${accomplishment.title} - image ${activeImageIndex + 1}`}
               className="max-h-[85vh] rounded-lg object-contain"
             />
             {hasMultipleImages && (
@@ -376,7 +375,7 @@ export default function AccomplishmentDetailPage() {
                 </button>
                 <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
                   <Badge variant="secondary" className="gap-1 border-0 bg-foreground/60 text-background">
-                    {activeImageIndex + 1} / {event.images.length}
+                    {activeImageIndex + 1} / {accomplishment.images.length}
                   </Badge>
                 </div>
               </>

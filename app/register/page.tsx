@@ -17,6 +17,10 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [idPreview, setIdPreview] = useState("")
+  const [error, setError] = useState("")
+  const [isLoading, setIsLoading] = useState(false)
+  const [secretCode, setSecretCode] = useState("")
+  const [showSecretCode, setShowSecretCode] = useState(false)
 
   function handleIdUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -29,11 +33,28 @@ export default function RegisterPage() {
     }
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!name || !email || !password || !idPreview) return
-    register(name, email, password, idPreview)
-    router.push("/dashboard")
+    
+    setError("")
+    setIsLoading(true)
+
+    const result = await register(name, email, password, idPreview, secretCode)
+    
+    if (result && result.success) {
+      // Check if email confirmation is needed
+      if (result.error && result.error.includes("check your email")) {
+        // Email confirmation required - show success message and redirect to login
+        alert("Registration successful! Please check your email to confirm your account before logging in.")
+        router.push("/login")
+      } else {
+        router.push("/dashboard")
+      }
+    } else {
+      setError(result?.error || "Registration failed. Please try again.")
+    }
+    setIsLoading(false)
   }
 
   return (
@@ -48,6 +69,11 @@ export default function RegisterPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            {error && (
+              <div className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+                {error}
+              </div>
+            )}
             <div className="flex flex-col gap-2">
               <Label htmlFor="name">Full Name</Label>
               <Input
@@ -104,9 +130,32 @@ export default function RegisterPage() {
                 required
               />
             </div>
-            <Button type="submit" className="mt-2 gap-2">
+            
+            {/* Secret Code Field - Collapsible */}
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSecretCode(!showSecretCode)}
+                className="text-sm text-muted-foreground hover:text-primary text-left"
+              >
+                {showSecretCode ? "▼ Hide Admin Code" : "► Have an admin code?"}
+              </button>
+              {showSecretCode && (
+                <Input
+                  id="secret-code"
+                  type="password"
+                  placeholder="Enter secret admin code"
+                  value={secretCode}
+                  onChange={(e) => setSecretCode(e.target.value)}
+                />
+              )}
+              <p className="text-xs text-muted-foreground">
+                Use the secret code to register as an admin. Leave blank for regular user registration.
+              </p>
+            </div>
+            <Button type="submit" className="mt-2 gap-2" disabled={isLoading}>
               <UserPlus className="h-4 w-4" />
-              Create Account
+              {isLoading ? "Creating account..." : "Create Account"}
             </Button>
             <p className="text-center text-sm text-muted-foreground">
               Already have an account?{" "}

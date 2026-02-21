@@ -11,27 +11,27 @@ import { Plus, Search, Calendar } from "lucide-react"
 import Link from "next/link"
 
 export default function AccomplishmentsPage() {
-  const { events, currentUser } = useApp()
+  const { accomplishments, currentUser } = useApp()
   const [search, setSearch] = useState("")
   const [categoryFilter, setCategoryFilter] = useState("all")
 
-  const filteredEvents = useMemo(() => {
-    return events
-      .filter((e) => !e.archived)
-      .filter((e) => {
-        if (categoryFilter !== "all" && e.category !== categoryFilter) return false
+  const filteredAccomplishments = useMemo(() => {
+    return accomplishments
+      .filter((a) => !a.archived)
+      .filter((a) => {
+        if (categoryFilter !== "all" && a.category !== categoryFilter) return false
         if (search) {
           const q = search.toLowerCase()
           return (
-            e.title.toLowerCase().includes(q) ||
-            e.description.toLowerCase().includes(q) ||
-            e.creatorName.toLowerCase().includes(q)
+            a.title.toLowerCase().includes(q) ||
+            a.description.toLowerCase().includes(q) ||
+            a.creatorName.toLowerCase().includes(q)
           )
         }
         return true
       })
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-  }, [events, search, categoryFilter])
+  }, [accomplishments, search, categoryFilter])
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
@@ -79,7 +79,7 @@ export default function AccomplishmentsPage() {
         </Select>
       </div>
 
-      {filteredEvents.length === 0 ? (
+      {filteredAccomplishments.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-20 text-center">
           <Calendar className="mb-3 h-10 w-10 text-muted-foreground/50" />
           <h3 className="mb-1 text-lg font-medium text-foreground">No accomplishments found</h3>
@@ -91,10 +91,10 @@ export default function AccomplishmentsPage() {
         </div>
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredEvents.map((event) => (
+          {filteredAccomplishments.map((accomplishment) => (
             <EventCard
-              key={event.id}
-              event={event}
+              key={accomplishment.id}
+              event={accomplishment}
               showEdit={true}
               currentUserId={currentUser?.id}
             />

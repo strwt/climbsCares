@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import type { AppEvent } from "@/lib/types"
+import type { LocalAccomplishment } from "@/lib/types"
 import { EVENT_CATEGORIES } from "@/lib/types"
 import { getFirstYoutubeThumbnail } from "@/lib/youtube"
 import { Calendar, User, Pencil, TreePine, Flame, Users, Heart, Play, ImageIcon } from "lucide-react"
@@ -19,7 +19,7 @@ const CATEGORY_CONFIG: Record<string, { icon: typeof TreePine; color: string }> 
 }
 
 interface EventCardProps {
-  event: AppEvent
+  event: LocalAccomplishment
   showEdit?: boolean
   currentUserId?: string
 }
