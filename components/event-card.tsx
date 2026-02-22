@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { LocalAccomplishment } from "@/lib/types"
 import { EVENT_CATEGORIES } from "@/lib/types"
 import { getFirstYoutubeThumbnail } from "@/lib/youtube"
-import { Calendar, User, Pencil, TreePine, Flame, Users, Heart, Play, ImageIcon } from "lucide-react"
+import { Calendar, User, Pencil, TreePine, Flame, Users, Heart, Play, ImageIcon, CheckCircle } from "lucide-react"
 import { format } from "date-fns"
 import Link from "next/link"
 
@@ -106,6 +106,16 @@ export function EventCard({ event, showEdit, currentUserId }: EventCardProps) {
             <span className="flex items-center gap-1">
               <User className="h-3.5 w-3.5" />
               {event.creatorName}
+              {event.creatorVerified === true && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <CheckCircle className="h-3.5 w-3.5 text-blue-500" />
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>Verified Creator</p>
+                  </TooltipContent>
+                </Tooltip>
+              )}
             </span>
           </div>
           {showEdit && currentUserId === event.creatorId && (

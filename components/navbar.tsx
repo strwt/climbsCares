@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import { usePathname } from "next/navigation"
 import { useApp } from "@/lib/app-context"
 import { Button } from "@/components/ui/button"
@@ -13,8 +14,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
+import { Logo, LogoIcon } from "@/components/logo"
 import {
-  TreePine,
   Menu,
   X,
   User,
@@ -66,16 +67,15 @@ return (
         <Link href={currentUser ? (currentUser.role === "admin" ? "/admin" : "/dashboard") : "/"} className="flex items-center gap-2">
           <Tooltip>
             <TooltipTrigger asChild>
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-                <TreePine className="h-5 w-5 text-primary-foreground" />
-              </div>
+              <LogoIcon className="h-9 w-9" />
             </TooltipTrigger>
             <TooltipContent>
               <p>Climbs Cares Home</p>
             </TooltipContent>
           </Tooltip>
           <span className="text-lg font-bold text-foreground">
-            Climbs <span className="text-primary">Cares</span>
+            <span className="text-[#1E40AF]">Climbs</span>{" "}
+            <span className="text-[#D4AF37]">Cares</span>
           </span>
         </Link>
 
@@ -113,11 +113,19 @@ return (
             </div>
           ) : (
             <DropdownMenu>
-<DropdownMenuTrigger asChild>
+              <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm" className="gap-2">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                    {currentUser.name.charAt(0).toUpperCase()}
-                  </div>
+                  {currentUser.profileImage ? (
+                    <img 
+                      src={currentUser.profileImage} 
+                      alt={currentUser.name}
+                      className="h-7 w-7 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                      {currentUser.name.charAt(0).toUpperCase()}
+                    </div>
+                  )}
                   <span className="hidden font-medium sm:inline-block">{currentUser.name}</span>
                   {isDeclined && (
                     <Tooltip>
@@ -243,9 +251,17 @@ return (
             )}
             <div className="my-1 h-px bg-border" />
             <div className="flex items-center gap-2 px-3 py-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                {currentUser?.name.charAt(0).toUpperCase()}
-              </div>
+              {currentUser?.profileImage ? (
+                <img 
+                  src={currentUser.profileImage} 
+                  alt={currentUser.name}
+                  className="h-7 w-7 rounded-full object-cover"
+                />
+              ) : (
+                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                  {currentUser?.name.charAt(0).toUpperCase()}
+                </div>
+              )}
               <div>
                 <p className="text-sm font-medium text-foreground">{currentUser?.name}</p>
                 <p className="text-xs text-muted-foreground capitalize">{currentUser?.role}</p>

@@ -1,4 +1,4 @@
-  "use client"
+"use client"
 
 import { useState, useMemo } from "react"
 import { useApp } from "@/lib/app-context"
@@ -25,12 +25,41 @@ import {
   DollarSign,
   Clock,
   Archive,
+  BarChart3,
+  FileDown,
+  FileJson,
+  FileSpreadsheet,
+  FileText,
+  TrendingUp,
+  Activity,
 } from "lucide-react"
 import { useToast } from "@/components/ui/use-toast"
 import Link from "next/link"
+import {
+  exportToJSON,
+  exportToCSV,
+  exportToExcel,
+  exportToPDF,
+  formatAccomplishmentsForExport,
+  formatUsersForExport,
+  formatDonationsForExport,
+} from "@/lib/export-utils"
+import { 
+  BarChart, 
+  Bar, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip as RechartsTooltip, 
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  Legend,
+} from "recharts"
 
 export default function AdminDashboard() {
-  const { currentUser, users, accomplishments, donations, approveAccomplishment, archiveAccomplishment, deleteAccomplishment, archiveDonation, archiveUser, approveUser, declineUser, approveUsers, declineUsers, archiveUsers, archiveDonations } = useApp()
+  const { currentUser, users, accomplishments, donations, approveAccomplishment, archiveAccomplishment, deleteAccomplishment, archiveDonation, archiveUser, approveUser, declineUser, approveUsers, archiveUsers, declineUsers, archiveDonations } = useApp()
   const router = useRouter()
   const { toast } = useToast()
   const [globalSearch, setGlobalSearch] = useState("")
@@ -74,7 +103,7 @@ export default function AdminDashboard() {
     })
   }
 
-// Bulk action handlers for accomplishments
+  // Bulk action handlers for accomplishments
   const handleBulkApproveAccomplishments = () => {
     selectedAccomplishmentIds.forEach(id => approveAccomplishment(id))
     setSelectedAccomplishmentIds([])
@@ -134,11 +163,43 @@ export default function AdminDashboard() {
         <p className="text-sm text-muted-foreground">Manage users, accomplishments, and donations.</p>
       </div>
 
-<div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard icon={Users} label="Total Users" value={activeUsers.length} tooltip="All registered users" />
-        <StatCard icon={Calendar} label="Total Accomplishments" value={activeAccomplishments.length} tooltip="All published accomplishments" />
-        <StatCard icon={Clock} label="Pending Approval" value={pendingAccomplishments.length} tooltip="Accomplishments awaiting approval" />
-        <StatCard icon={DollarSign} label="Total Donated" value={`PHP ${totalDonated.toLocaleString()}`} tooltip="Total amount donated" />
+      <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard 
+          icon={Users} 
+          label="Total Users" 
+          value={activeUsers.length} 
+          tooltip="All registered users" 
+          href="#users"
+          bgColor="bg-blue-200"
+          iconBgColor="bg-blue-600"
+        />
+        <StatCard 
+          icon={Calendar} 
+          label="Total Accomplishments" 
+          value={activeAccomplishments.length} 
+          tooltip="All published accomplishments"
+          href="#events" 
+          bgColor="bg-violet-200"
+          iconBgColor="bg-violet-600"
+        />
+        <StatCard 
+          icon={Clock} 
+          label="Pending Approval" 
+          value={pendingAccomplishments.length} 
+          tooltip="Accomplishments awaiting approval"
+          href="#events"
+          bgColor="bg-yellow-200"
+          iconBgColor="bg-yellow-500"
+        />
+        <StatCard 
+          icon={DollarSign} 
+          label="Total Donated" 
+          value={`PHP ${totalDonated.toLocaleString()}`} 
+          tooltip="Total amount donated"
+          href="#donations"
+          bgColor="bg-green-200"
+          iconBgColor="bg-green-600"
+        />
       </div>
 
       <div className="mb-6">
@@ -153,8 +214,19 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <Tabs defaultValue="events" className="w-full">
+      <Tabs defaultValue="analytics" className="w-full">
         <TabsList className="mb-4 w-full justify-start">
+          <TabsTrigger value="analytics" className="gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <BarChart3 className="h-4 w-4" />
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>View analytics and reports</p>
+              </TooltipContent>
+            </Tooltip>
+            Analytics
+          </TabsTrigger>
           <TabsTrigger value="events" className="gap-1">
             <Tooltip>
               <TooltipTrigger asChild>
@@ -190,7 +262,16 @@ export default function AdminDashboard() {
           </TabsTrigger>
         </TabsList>
 
-<TabsContent value="events">
+        <TabsContent value="analytics">
+          <AnalyticsTab 
+            users={activeUsers} 
+            accomplishments={activeAccomplishments} 
+            donations={activeDonations}
+            totalDonated={totalDonated}
+          />
+        </TabsContent>
+
+        <TabsContent value="events">
           <AccomplishmentsTable 
             accomplishments={activeAccomplishments} 
             search={globalSearch} 
@@ -206,10 +287,10 @@ export default function AdminDashboard() {
           />
         </TabsContent>
 
-<TabsContent value="users">
+        <TabsContent value="users">
           <UsersTable 
             users={activeUsers} 
-            search={globalSearch} 
+            search={globalSearch}
             selectedIds={selectedUserIds}
             onSelectAll={(ids: string[]) => setSelectedUserIds(ids)}
             onSelect={(id: string) => setSelectedUserIds(prev => prev.includes(id) ? prev.filter((i: string) => i !== id) : [...prev, id])}
@@ -324,14 +405,564 @@ export default function AdminDashboard() {
   )
 }
 
-function StatCard({ icon: Icon, label, value, tooltip }: { icon: typeof Users; label: string; value: string | number; tooltip?: string }) {
+// Analytics Tab Component
+function AnalyticsTab({
+  users,
+  accomplishments,
+  donations,
+  totalDonated,
+}: {
+  users: any[]
+  accomplishments: any[]
+  donations: any[]
+  totalDonated: number
+}) {
+  // Calculate category distribution
+  const categoryStats = useMemo(() => {
+    const stats: Record<string, number> = {}
+    accomplishments.forEach((a) => {
+      const category = a.category || "unknown"
+      stats[category] = (stats[category] || 0) + 1
+    })
+    return stats
+  }, [accomplishments])
+
+  // Calculate user role distribution
+  const userRoleStats = useMemo(() => {
+    const stats: Record<string, number> = { admin: 0, user: 0 }
+    users.forEach((u) => {
+      stats[u.role] = (stats[u.role] || 0) + 1
+    })
+    return stats
+  }, [users])
+
+  // Calculate monthly activity data for heatmap
+  const monthlyActivityData = useMemo(() => {
+    const months: Record<string, { accomplishments: number; donations: number }> = {}
+    
+    // Initialize last 6 months
+    const now = new Date()
+    for (let i = 5; i >= 0; i--) {
+      const date = new Date(now.getFullYear(), now.getMonth() - i, 1)
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+      months[key] = { accomplishments: 0, donations: 0 }
+    }
+
+    // Count accomplishments by month
+    accomplishments.forEach((a) => {
+      const date = new Date(a.createdAt || a.date)
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+      if (months[key]) {
+        months[key].accomplishments++
+      }
+    })
+
+    // Count donations by month
+    donations.forEach((d) => {
+      const date = new Date(d.createdAt)
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+      if (months[key]) {
+        months[key].donations++
+      }
+    })
+
+    return Object.entries(months).map(([month, data]) => ({
+      month,
+      ...data,
+    }))
+  }, [accomplishments, donations])
+
+  // Calculate donation amount ranges for histogram
+  const donationAmountRanges = useMemo(() => {
+    const ranges = [
+      { range: '0-500', min: 0, max: 500, count: 0 },
+      { range: '501-1000', min: 501, max: 1000, count: 0 },
+      { range: '1001-2500', min: 1001, max: 2500, count: 0 },
+      { range: '2501-5000', min: 2501, max: 5000, count: 0 },
+      { range: '5001-10000', min: 5001, max: 10000, count: 0 },
+      { range: '10000+', min: 10001, max: Infinity, count: 0 },
+    ]
+
+    donations.forEach((d) => {
+      const amount = d.amount
+      const range = ranges.find((r) => amount >= r.min && amount <= r.max)
+      if (range) {
+        range.count++
+      }
+    })
+
+    return ranges.map((r) => ({ range: r.range, count: r.count }))
+  }, [donations])
+
+  // Prepare chart data
+  const categoryData = Object.entries(categoryStats).map(([category, count]) => ({
+    name: EVENT_CATEGORIES.find((c) => c.value === category)?.label ?? category,
+    value: count,
+  }))
+
+  const userRoleData = Object.entries(userRoleStats).map(([role, count]) => ({
+    name: role.charAt(0).toUpperCase() + role.slice(1),
+    value: count,
+  }))
+
+  // Colors for charts
+  const COLORS = ['#1E40AF', '#3B82F6', '#60A5FA', '#93C5FD', '#D4AF37', '#F59E0B', '#10B981', '#EF4444']
+
+  // Handle export functions
+  const handleExportAccomplishments = (exportFormat: string) => {
+    const data = formatAccomplishmentsForExport(accomplishments)
+    switch (exportFormat) {
+      case "json":
+        exportToJSON(data, "accomplishments_report")
+        break
+      case "csv":
+        exportToCSV(data, "accomplishments_report")
+        break
+      case "excel":
+        exportToExcel(data, "accomplishments_report")
+        break
+      case "pdf":
+        exportToPDF(data, "accomplishments_report", "Accomplishments Report")
+        break
+    }
+  }
+
+  const handleExportUsers = (exportFormat: string) => {
+    const data = formatUsersForExport(users)
+    switch (exportFormat) {
+      case "json":
+        exportToJSON(data, "users_report")
+        break
+      case "csv":
+        exportToCSV(data, "users_report")
+        break
+      case "excel":
+        exportToExcel(data, "users_report")
+        break
+      case "pdf":
+        exportToPDF(data, "users_report", "Users Report")
+        break
+    }
+  }
+
+  const handleExportDonations = (exportFormat: string) => {
+    const data = formatDonationsForExport(donations)
+    switch (exportFormat) {
+      case "json":
+        exportToJSON(data, "donations_report")
+        break
+      case "csv":
+        exportToCSV(data, "donations_report")
+        break
+      case "excel":
+        exportToExcel(data, "donations_report")
+        break
+      case "pdf":
+        exportToPDF(data, "donations_report", "Donations Report")
+        break
+    }
+  }
+
+  // Handle full report export
+  const handleExportFullReport = (exportFormat: string) => {
+    const accomplishmentsData = formatAccomplishmentsForExport(accomplishments)
+    const usersData = formatUsersForExport(users)
+    const donationsData = formatDonationsForExport(donations)
+
+    switch (exportFormat) {
+      case "json": {
+        const fullData = {
+          generatedAt: new Date().toISOString(),
+          summary: {
+            totalUsers: users.length,
+            totalAccomplishments: accomplishments.length,
+            totalDonations: donations.length,
+            totalDonatedAmount: totalDonated,
+          },
+          accomplishments: accomplishmentsData,
+          users: usersData,
+          donations: donationsData,
+        }
+        exportToJSON([fullData], "climbs_cares_full_report")
+        break
+      }
+      case "csv": {
+        const combinedData = [
+          ...accomplishmentsData.map(a => ({ ...a, type: 'Accomplishment' })),
+          ...usersData.map(u => ({ ...u, type: 'User' })),
+          ...donationsData.map(d => ({ ...d, type: 'Donation' })),
+        ]
+        exportToCSV(combinedData, "climbs_cares_full_report")
+        break
+      }
+      case "excel": {
+        const combinedExcelData = [
+          ...accomplishmentsData.map(a => ({ ...a, type: 'Accomplishment' })),
+          ...usersData.map(u => ({ ...u, type: 'User' })),
+          ...donationsData.map(d => ({ ...d, type: 'Donation' })),
+        ]
+        exportToExcel(combinedExcelData, "climbs_cares_full_report")
+        break
+      }
+      case "pdf": {
+        const printHtml = `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <title>Climbs Cares Full Report</title>
+            <style>
+              body { font-family: Arial, sans-serif; padding: 20px; }
+              h1 { color: #1E40AF; text-align: center; }
+              h2 { color: #1E40AF; margin-top: 30px; }
+              .date { text-align: center; color: #666; margin-bottom: 20px; }
+              .summary { display: flex; justify-content: space-around; margin: 20px 0; }
+              .summary-box { padding: 15px; background: #f5f5f5; border-radius: 8px; text-align: center; }
+              .summary-box h3 { margin: 0; color: #1E40AF; }
+              .summary-box p { font-size: 24px; font-weight: bold; margin: 5px 0 0 0; }
+              table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+              th { background-color: #1E40AF; color: white; padding: 10px; text-align: left; }
+              td { border: 1px solid #ddd; padding: 8px; }
+              tr:nth-child(even) { background-color: #f9f9f9; }
+              .footer { margin-top: 40px; text-align: center; color: #666; font-size: 12px; }
+            </style>
+          </head>
+          <body>
+            <h1>Climbs Cares - Full Report</h1>
+            <p class="date">Generated on ${format(new Date(), "MMMM d, yyyy 'at' h:mm a")}</p>
+            <div class="summary">
+              <div class="summary-box">
+                <h3>Total Users</h3>
+                <p>${users.length}</p>
+              </div>
+              <div class="summary-box">
+                <h3>Accomplishments</h3>
+                <p>${accomplishments.length}</p>
+              </div>
+              <div class="summary-box">
+                <h3>Donations</h3>
+                <p>${donations.length}</p>
+              </div>
+              <div class="summary-box">
+                <h3>Total Amount</h3>
+                <p>PHP ${totalDonated.toLocaleString()}</p>
+              </div>
+            </div>
+            <h2>Accomplishments (${accomplishments.length})</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Category</th>
+                  <th>Creator</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${accomplishmentsData.map(a => `
+                  <tr>
+                    <td>${a.Title}</td>
+                    <td>${a.Category}</td>
+                    <td>${a.Creator}</td>
+                    <td>${a.Date}</td>
+                    <td>${a.Status}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+            <h2>Users (${users.length})</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Registered</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${usersData.map(u => `
+                  <tr>
+                    <td>${u.Name}</td>
+                    <td>${u.Email}</td>
+                    <td>${u.Role}</td>
+                    <td>${u.Status}</td>
+                    <td>${u['Registered Date']}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+            <h2>Donations (${donations.length})</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Donor</th>
+                  <th>Email</th>
+                  <th>Amount</th>
+                  <th>Method</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${donationsData.map(d => `
+                  <tr>
+                    <td>${d['Donor Name']}</td>
+                    <td>${d.Email}</td>
+                    <td>${d.Amount}</td>
+                    <td>${d['Payment Method']}</td>
+                    <td>${d.Date}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+            <div class="footer">Climbs Cares - Admin Report</div>
+            <script>
+              window.onload = function() {
+                window.print();
+                window.onafterprint = function() { window.close(); };
+              };
+            </script>
+          </body>
+          </html>
+        `
+        const printWindow = window.open("", "_blank")
+        if (printWindow) {
+          printWindow.document.write(printHtml)
+          printWindow.document.close()
+        }
+        break
+      }
+    }
+  }
+
+  const ExportButtonGroup = ({ onExport }: { onExport: (exportFormat: string) => void }) => (
+    <div className="flex flex-wrap gap-2">
+      <Button variant="outline" size="sm" onClick={() => onExport("pdf")} className="gap-1">
+        <FileText className="h-4 w-4" /> PDF
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => onExport("excel")} className="gap-1">
+        <FileSpreadsheet className="h-4 w-4" /> Excel
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => onExport("csv")} className="gap-1">
+        <FileDown className="h-4 w-4" /> CSV
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => onExport("json")} className="gap-1">
+        <FileJson className="h-4 w-4" /> JSON
+      </Button>
+    </div>
+  )
+
   return (
-    <Card>
+    <div className="space-y-6">
+      {/* Charts Row - 4 Charts: Bar, Pie, Heatmap, Histogram */}
+      <div className="grid gap-6 md:grid-cols-2">
+        {/* 1. Bar Chart - Accomplishments by Category */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Activity className="h-5 w-5 text-blue-600" />
+              Accomplishments by Category (Bar)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[250px]">
+              {categoryData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={categoryData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                    <YAxis allowDecimals={false} />
+                    <RechartsTooltip 
+                      contentStyle={{ backgroundColor: '#fff', border: '1px solid #ddd', borderRadius: '4px' }}
+                    />
+                    <Bar dataKey="value" fill="#1E40AF" radius={[4, 4, 0, 0]} name="Count" />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-10">No data available</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* 2. Pie Chart - User Roles Distribution */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Users className="h-5 w-5 text-green-600" />
+              User Roles Distribution (Pie)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[250px]">
+              {userRoleData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={userRoleData}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+                      outerRadius={80}
+                      fill="#8884d8"
+                      dataKey="value"
+                      nameKey="name"
+                    >
+                      {userRoleData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <RechartsTooltip />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-10">No data available</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* 3. Heatmap - Monthly Activity */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <TrendingUp className="h-5 w-5 text-purple-600" />
+              Monthly Activity (Heatmap)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[250px]">
+              {monthlyActivityData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={monthlyActivityData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                    <YAxis allowDecimals={false} />
+                    <RechartsTooltip 
+                      contentStyle={{ backgroundColor: '#fff', border: '1px solid #ddd', borderRadius: '4px' }}
+                    />
+                    <Bar dataKey="accomplishments" fill="#8B5CF6" name="Accomplishments" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="donations" fill="#F59E0B" name="Donations" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-10">No data available</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* 4. Histogram - Donation Amount Distribution */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Heart className="h-5 w-5 text-red-600" />
+              Donation Amount Distribution (Histogram)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[250px]">
+              {donationAmountRanges.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={donationAmountRanges} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis dataKey="range" tick={{ fontSize: 12 }} />
+                    <YAxis allowDecimals={false} />
+                    <RechartsTooltip 
+                      contentStyle={{ backgroundColor: '#fff', border: '1px solid #ddd', borderRadius: '4px' }}
+                    />
+                    <Bar dataKey="count" fill="#EF4444" radius={[4, 4, 0, 0]} name="Count" />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-10">No data available</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Export Section with Full Report */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <FileDown className="h-5 w-5" />
+            Export Reports
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {/* Full Report Export */}
+          <div className="mb-6 p-4 bg-gradient-to-r from-blue-50 to-violet-50 rounded-lg border border-blue-200">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <h4 className="font-medium text-lg text-blue-900">Download Full Report</h4>
+                <p className="text-sm text-blue-700">Export all data (users, accomplishments, donations) in one file</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={() => handleExportFullReport("pdf")} className="gap-1 bg-white">
+                  <FileText className="h-4 w-4" /> PDF
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => handleExportFullReport("excel")} className="gap-1 bg-white">
+                  <FileSpreadsheet className="h-4 w-4" /> Excel
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => handleExportFullReport("csv")} className="gap-1 bg-white">
+                  <FileDown className="h-4 w-4" /> CSV
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => handleExportFullReport("json")} className="gap-1 bg-white">
+                  <FileJson className="h-4 w-4" /> JSON
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Individual Exports */}
+          <div className="grid gap-6 md:grid-cols-3">
+            <div className="space-y-3">
+              <h4 className="font-medium">Accomplishments Report</h4>
+              <ExportButtonGroup onExport={handleExportAccomplishments} />
+            </div>
+            <div className="space-y-3">
+              <h4 className="font-medium">Users Report</h4>
+              <ExportButtonGroup onExport={handleExportUsers} />
+            </div>
+            <div className="space-y-3">
+              <h4 className="font-medium">Donations Report</h4>
+              <ExportButtonGroup onExport={handleExportDonations} />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+function StatCard({ 
+  icon: Icon, 
+  label, 
+  value, 
+  tooltip,
+  href,
+  bgColor = "bg-slate-800",
+  iconBgColor = "bg-primary/10",
+}: { 
+  icon: typeof Users; 
+  label: string; 
+  value: string | number; 
+  tooltip?: string
+  href?: string
+  bgColor?: string
+  iconBgColor?: string 
+}) {
+  const cardContent = (
+    <Card className={`${bgColor} border-2 border-black/10 shadow-lg transition-all duration-300 hover:shadow-xl hover:-translate-y-1 cursor-pointer`}>
       <CardContent className="flex items-center gap-4 p-4">
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-              <Icon className="h-5 w-5 text-primary" />
+            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${iconBgColor}`}>
+              <Icon className="h-5 w-5 text-white" />
             </div>
           </TooltipTrigger>
           <TooltipContent>
@@ -339,12 +970,22 @@ function StatCard({ icon: Icon, label, value, tooltip }: { icon: typeof Users; l
           </TooltipContent>
         </Tooltip>
         <div>
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="text-lg font-bold text-foreground">{value}</p>
+          <p className="text-xs text-black/70 font-medium">{label}</p>
+          <p className="text-lg font-bold text-black">{value}</p>
         </div>
       </CardContent>
     </Card>
   )
+
+  if (href) {
+    return (
+      <Link href={href} className="no-underline">
+        {cardContent}
+      </Link>
+    )
+  }
+
+  return cardContent
 }
 
 function AccomplishmentsTable({
@@ -387,7 +1028,7 @@ function AccomplishmentsTable({
     if (selectedIds.length === filtered.length) {
       onSelectAll([])
     } else {
-onSelectAll(filtered.map((a: any) => a.id))
+      onSelectAll(filtered.map((a: any) => a.id))
     }
   }
 

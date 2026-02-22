@@ -74,6 +74,7 @@ export interface Accomplishment {
   date: string
   creator_id: string
   creator_name: string
+  creator_verified?: boolean
   youtube_links?: string[]
   approved: boolean
   archived: boolean
@@ -92,6 +93,7 @@ export interface LocalAccomplishment {
   date: string
   creatorId: string
   creatorName: string
+  creatorVerified?: boolean
   youtubeLinks?: string[]
   approved: boolean
   archived: boolean

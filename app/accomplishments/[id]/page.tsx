@@ -27,6 +27,7 @@ import {
   ImageIcon,
   X,
   Video,
+  CheckCircle,
 } from "lucide-react"
 
 const CATEGORY_CONFIG: Record<string, { icon: typeof TreePine; color: string; bg: string }> = {
@@ -189,6 +190,16 @@ export default function AccomplishmentDetailPage() {
             <span className="flex items-center gap-1.5">
               <User className="h-4 w-4" />
               {accomplishment.creatorName}
+              {accomplishment.creatorVerified === true && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <CheckCircle className="h-4 w-4 text-blue-500" />
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>Verified Creator</p>
+                  </TooltipContent>
+                </Tooltip>
+              )}
             </span>
             <span className="flex items-center gap-1.5">
               <Clock className="h-4 w-4" />

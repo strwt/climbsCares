@@ -1,7 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useRef } from "react"
 import { useApp } from "@/lib/app-context"
+import { supabase, isSupabaseConfigured } from "@/lib/supabase"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -16,6 +17,8 @@ export default function ProfilePage() {
   const [profileImage, setProfileImage] = useState(currentUser?.profileImage || "")
   const [name, setName] = useState(currentUser?.name || "")
   const [isLoading, setIsLoading] = useState(false)
+  const [isUploading, setIsUploading] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   if (!currentUser) {
     return (
@@ -29,32 +32,127 @@ export default function ProfilePage() {
     )
   }
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Upload image to Supabase storage
+  const uploadImageToSupabase = async (file: File): Promise<string | null> => {
+    if (!isSupabaseConfigured() || !supabase) {
+      // Fallback to data URL if Supabase is not configured
+      return new Promise((resolve) => {
+        const reader = new FileReader()
+        reader.onload = (e) => resolve(e.target?.result as string)
+        reader.readAsDataURL(file)
+      })
+    }
+
+    try {
+      const fileExt = file.name.split('.').pop()
+      const fileName = `${currentUser.id}-${Date.now()}.${fileExt}`
+      const filePath = `profiles/${fileName}`
+
+      // Upload to Supabase storage
+      const { error: uploadError } = await supabase.storage
+        .from('user-files')
+        .upload(filePath, file, {
+          cacheControl: '3600',
+          upsert: true,
+        })
+
+      if (uploadError) {
+        console.error("Error uploading image:", uploadError.message)
+        // Fallback to data URL
+        return new Promise((resolve) => {
+          const reader = new FileReader()
+          reader.onload = (e) => resolve(e.target?.result as string)
+          reader.readAsDataURL(file)
+        })
+      }
+
+      // Get public URL
+      const { data: { publicUrl } } = supabase.storage
+        .from('user-files')
+        .getPublicUrl(filePath)
+
+      return publicUrl
+    } catch (error) {
+      console.error("Error uploading to Supabase:", error)
+      // Fallback to data URL
+      return new Promise((resolve) => {
+        const reader = new FileReader()
+        reader.onload = (e) => resolve(e.target?.result as string)
+        reader.readAsDataURL(file)
+      })
+    }
+  }
+
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
-      // Create a local URL for the uploaded image
-      const imageUrl = URL.createObjectURL(file)
-      setProfileImage(imageUrl)
+      setIsUploading(true)
+      try {
+        // Upload to Supabase and get the URL
+        const imageUrl = await uploadImageToSupabase(file)
+        if (imageUrl) {
+          setProfileImage(imageUrl)
+        }
+      } catch (error) {
+        console.error("Error handling image:", error)
+        toast({
+          title: "Error",
+          description: "Failed to upload image. Please try again.",
+          variant: "destructive",
+        })
+      } finally {
+        setIsUploading(false)
+      }
     }
   }
 
   const handleSave = async () => {
     setIsLoading(true)
     
-    // Simulate a delay for the save operation
-    await new Promise(resolve => setTimeout(resolve, 500))
-    
-    updateUser(currentUser.id, {
-      name: name || currentUser.name,
-      profileImage: profileImage || currentUser.profileImage,
-    })
-    
-    toast({
-      title: "Profile updated",
-      description: "Your profile has been updated successfully.",
-    })
-    
-    setIsLoading(false)
+    try {
+      // Prepare the updates object
+      const updates: { name?: string; profileImage?: string } = {}
+      
+      // Only update name if it was changed
+      if (name && name !== currentUser.name) {
+        updates.name = name
+      }
+      
+      // Only update profileImage if it was changed
+      if (profileImage && profileImage !== currentUser.profileImage) {
+        updates.profileImage = profileImage
+      }
+      
+      // Only save if there are changes
+      if (Object.keys(updates).length > 0) {
+        // Update user in local state and sync to Supabase
+        updateUser(currentUser.id, updates)
+        
+        toast({
+          title: "Profile updated",
+          description: "Your profile has been updated successfully.",
+        })
+        
+        // Small delay to allow state to update before reload
+        setTimeout(() => {
+          window.location.reload()
+        }, 500)
+      } else {
+        toast({
+          title: "No changes",
+          description: "No changes were made to your profile.",
+        })
+      }
+    } catch (error) {
+      console.error("Error saving profile:", error)
+      toast({
+        title: "Error",
+        description: "Failed to save profile. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (

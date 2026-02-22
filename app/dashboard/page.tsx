@@ -120,33 +120,33 @@ export default function UserDashboard() {
         </div>
 
         {/* Quick Actions */}
-        <div className="rounded-xl border-2 border-blue-500/30 bg-card p-6">
+        <div className="rounded-xl border-2 border-blue-500/30 bg-blue-50 p-6">
           <h2 className="mb-4 text-lg font-semibold text-foreground" style={{ fontFamily: "var(--font-heading)" }}>
             Quick Actions
           </h2>
           <div className="flex flex-wrap gap-2">
             {!isDeclined && (
               <Link href="/accomplishments/create">
-                <Button size="sm" className="gap-1.5">
+                <Button size="sm" className="gap-1.5 bg-blue-500 hover:bg-blue-600 text-white">
                   <Plus className="h-4 w-4" />
                   Create New
                 </Button>
               </Link>
             )}
             <Link href="/accomplishments">
-              <Button size="sm" variant="outline" className="gap-1.5">
+              <Button size="sm" variant="outline" className="gap-1.5 bg-yellow-100 hover:bg-yellow-200 text-yellow-800 border-yellow-300">
                 <Calendar className="h-4 w-4" />
                 Browse
               </Button>
             </Link>
             <Link href="/profile">
-              <Button size="sm" variant="outline" className="gap-1.5">
+              <Button size="sm" variant="outline" className="gap-1.5 bg-red-100 hover:bg-red-200 text-red-800 border-red-300">
                 <User className="h-4 w-4" />
                 Profile
               </Button>
             </Link>
             <Link href="/donations">
-              <Button size="sm" variant="outline" className="gap-1.5">
+              <Button size="sm" variant="outline" className="gap-1.5 bg-blue-100 hover:bg-blue-200 text-blue-800 border-blue-300">
                 <Heart className="h-4 w-4" />
                 Donate
               </Button>
@@ -196,12 +196,15 @@ export default function UserDashboard() {
 
       {/* Stats Grid */}
       <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-<StatCard
+        <StatCard
           icon={Calendar}
           label="My Accomplishments"
           value={myAccomplishments.length}
           description="Total created"
           tooltip="All accomplishments you've created"
+          href="/accomplishments"
+          bgColor="bg-blue-200"
+          iconBgColor="bg-blue-500"
         />
         <StatCard
           icon={CheckCircle}
@@ -209,6 +212,9 @@ export default function UserDashboard() {
           value={approvedAccomplishments.length}
           description="Live accomplishments"
           tooltip="Published and visible to everyone"
+          href="/accomplishments"
+          bgColor="bg-green-200"
+          iconBgColor="bg-green-600"
         />
         <StatCard
           icon={Clock}
@@ -216,6 +222,9 @@ export default function UserDashboard() {
           value={pendingAccomplishments.length}
           description="Awaiting approval"
           tooltip="Waiting for admin approval"
+          href="/accomplishments"
+          bgColor="bg-yellow-200"
+          iconBgColor="bg-yellow-500"
         />
         <StatCard
           icon={Heart}
@@ -223,6 +232,9 @@ export default function UserDashboard() {
           value={donations.length}
           description="Total received"
           tooltip="Donations you've received"
+          href="/donations"
+          bgColor="bg-red-200"
+          iconBgColor="bg-red-500"
         />
       </div>
 
@@ -324,20 +336,26 @@ function StatCard({
   value,
   description,
   tooltip,
+  href,
+  bgColor = "bg-slate-800",
+  iconBgColor = "bg-primary/10",
 }: {
   icon: typeof Calendar
   label: string
   value: number
   description: string
   tooltip?: string
+  href?: string
+  bgColor?: string
+  iconBgColor?: string
 }) {
-  return (
-    <Card>
+  const cardContent = (
+    <Card className={`${bgColor} border-2 border-black/10 shadow-lg transition-all duration-300 hover:shadow-xl hover:-translate-y-1 cursor-pointer`}>
       <CardContent className="flex items-center gap-4 p-4">
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-              <Icon className="h-5 w-5 text-primary" />
+            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${iconBgColor}`}>
+              <Icon className="h-5 w-5 text-white" />
             </div>
           </TooltipTrigger>
           <TooltipContent>
@@ -345,11 +363,21 @@ function StatCard({
           </TooltipContent>
         </Tooltip>
         <div>
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="text-lg font-bold text-foreground">{value}</p>
-          <p className="text-xs text-muted-foreground">{description}</p>
+          <p className="text-xs text-black/70 font-medium">{label}</p>
+          <p className="text-lg font-bold text-black">{value}</p>
+          <p className="text-xs text-black/60">{description}</p>
         </div>
       </CardContent>
     </Card>
   )
+
+  if (href) {
+    return (
+      <Link href={href} className="no-underline">
+        {cardContent}
+      </Link>
+    )
+  }
+
+  return cardContent
 }

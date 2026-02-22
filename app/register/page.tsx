@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import Link from "next/link"
-import { TreePine, UserPlus, Upload } from "lucide-react"
+import { TreePine, UserPlus, Upload, Eye, EyeOff } from "lucide-react"
 
 export default function RegisterPage() {
   const { register } = useApp()
@@ -16,6 +16,7 @@ export default function RegisterPage() {
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [idPreview, setIdPreview] = useState("")
   const [error, setError] = useState("")
   const [isLoading, setIsLoading] = useState(false)
@@ -46,9 +47,10 @@ export default function RegisterPage() {
       // Check if email confirmation is needed
       if (result.error && result.error.includes("check your email")) {
         // Email confirmation required - show success message and redirect to login
-        alert("Registration successful! Please check your email to confirm your account before logging in.")
+        alert("Gmail Confirmed! ✉️\n\nYour account has been created successfully! Please check your email to confirm your account before logging in.")
         router.push("/login")
       } else {
+        alert("Account Created Successfully! 🎉\n\nWelcome to Climbs Cares!")
         router.push("/dashboard")
       }
     } else {
@@ -97,14 +99,28 @@ export default function RegisterPage() {
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="Create a password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Create a password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="company-id">Company ID (Upload Image)</Label>
